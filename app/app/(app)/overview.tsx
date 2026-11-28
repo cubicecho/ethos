@@ -1,6 +1,6 @@
 import { useQuery } from '@apollo/client';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { BackToTodayLink } from '@/components/domain/habit/back-to-today-link';
 import { HabitOverview } from '@/components/domain/habit/habit-overview';
 import { useMarkHabitOverview } from '@/components/domain/habit/use-mark-habit';
@@ -8,13 +8,14 @@ import { LoadState } from '@/components/domain/query/load-state';
 import { EmptyState } from '@/components/empty-state';
 import { PageLayout } from '@/components/page-layout';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Calendar, ChevronLeft, ChevronRight } from '@/components/ui/icons';
+import { Calendar } from '@/components/ui/icons';
+import { PeriodStepper } from '@/components/ui/period-stepper';
 import { SegmentedButton, SegmentedGroup } from '@/components/ui/segmented';
+import { useToday } from '@/components/ui/today';
 import { asPeriod } from '@/lib/cadence';
+import { addDays, formatDay } from '@/lib/day';
 import { HabitsOverviewDocument } from '@/lib/graphql';
-import { addDays, formatDay, Period, periodBefore, periodLabel } from '@/lib/periods';
-import { useToday } from '@/lib/use-today';
+import { Period, periodBefore, periodLabel, THIS_PERIOD } from '@/lib/periods';
 
 /** What stepping back or forward moves by, in words. */
 const SPAN_NAME = {
@@ -48,7 +49,7 @@ export default function OverviewScreen() {
     <PageLayout
       width="page"
       title="Overview"
-      description={`${formatDay(range.start)} – ${formatDay(addDays(range.end, -1))}`}
+      description={`${formatDay(range.start, 'short')} – ${formatDay(addDays(range.end, -1), 'short')}`}
       headerContentSlot={
         <View className="flex-row flex-wrap items-center gap-3">
           <SegmentedGroup
@@ -62,24 +63,18 @@ export default function OverviewScreen() {
             <SegmentedButton value={Period.Week}>Week</SegmentedButton>
             <SegmentedButton value={Period.Month}>Month</SegmentedButton>
           </SegmentedGroup>
-          <View className="flex-row items-center gap-1">
-            <Button
-              aria-label={`Previous ${SPAN_NAME[span]}`}
-              variant="outline"
-              size="icon-sm"
-              onPress={() => setSpansBack(spansBack + 1)}
-              iconSlot={<ChevronLeft />}
-            />
-            <Button
-              aria-label={`Next ${SPAN_NAME[span]}`}
-              variant="outline"
-              size="icon-sm"
-              disabled={isThisSpan}
-              onPress={() => setSpansBack(spansBack - 1)}
-              iconSlot={<ChevronRight />}
-            />
-            <Text className="pl-2 text-foreground/60 text-sm">{periodLabel(span, range.start, today)}</Text>
-          </View>
+          <PeriodStepper
+            label={periodLabel(span, range.start, today)}
+            previousLabel={`Previous ${SPAN_NAME[span]}`}
+            nextLabel={`Next ${SPAN_NAME[span]}`}
+            onPrevious={() => setSpansBack(spansBack + 1)}
+            onNext={() => setSpansBack(spansBack - 1)}
+            canGoNext={isThisSpan === false}
+            nextHint={`The next ${SPAN_NAME[span]} has not started yet`}
+            isCurrent={isThisSpan}
+            onToday={() => setSpansBack(0)}
+            todayLabel={THIS_PERIOD[span]}
+          />
         </View>
       }
       contentClassName="gap-3 py-6"

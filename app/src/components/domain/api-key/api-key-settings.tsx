@@ -11,10 +11,9 @@ import { List } from '@/components/list';
 import { ListItem } from '@/components/list-item';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { CodeBlock } from '@/components/ui/code';
-import { CopyButton } from '@/components/ui/copy-button';
 import { Form } from '@/components/ui/form';
 import { KeyRound, Plus, Trash2 } from '@/components/ui/icons';
+import { SecretReveal } from '@/components/ui/secret-reveal';
 import { describeError } from '@/lib/errors';
 import { formatDate, joinStats } from '@/lib/format';
 import { ApiKeysDocument, CreateApiKeyDocument, DeleteApiKeyDocument } from '@/lib/graphql';
@@ -190,7 +189,7 @@ function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogProps) {
         contentClassName="gap-4"
         contentSlot={
           <>
-            <CodeBlock content={minted} wrap actionSlot={<CopyButton value={minted} label="Copy the key" />} />
+            <SecretReveal value={minted} copyLabel="Copy the key" />
             <Alert
               variant="info"
               description="Send it as the x-api-key header, to /graphql or /mcp. It acts as you until it is revoked here."

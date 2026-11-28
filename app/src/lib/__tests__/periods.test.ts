@@ -1,42 +1,30 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { addDays, daysBetween, formatDay, today } from '@/lib/day';
 import {
-  addDays,
-  daysBetween,
   daysOf,
-  formatDay,
-  formatDayLong,
   periodBefore,
   periodEnd,
   periodLabel,
   periodOf,
   periodStart,
   recentPeriods,
-  today,
   weekdayInitial,
 } from '../periods';
 
-// The other half of `server/src/__tests__/habits/periods.test.ts`. The two modules are
-// deliberate copies of each other — the grid draws the periods the tally is
-// counted over — so the boundary cases are asserted on both sides, and a change
-// made to one file and not the other fails here.
+// The other half of `server/src/__tests__/habits/periods.test.ts`. The periods are
+// counted on both sides — the grid draws the periods the tally is counted over — so
+// the boundary cases are asserted on both, and a change made to one side and not the
+// other fails here. The day arithmetic is cubeui's `@/lib/day`, asserted against the
+// same boundaries the server's copy is.
 
 describe('today', () => {
   afterEach(() => vi.useRealTimers());
 
   it('reads the device’s own day, not UTC', () => {
-    // The only local-clock read in the app. At 23:00 on the 17th UTC it is
-    // already the 18th in Auckland, and what matters is the holder's day.
-    const local = new Date(2026, 8, 18, 23, 0, 0);
-    expect(today(local)).toBe('2026-09-18');
-  });
-
-  it('pads a single-digit month and day', () => {
-    expect(today(new Date(2026, 0, 5, 12))).toBe('2026-01-05');
-  });
-
-  it('defaults to now', () => {
+    // The day sent as `today` is the holder's. vitest.config.ts pins Los Angeles,
+    // where 06:30 UTC on the 18th is still 23:30 on the 17th.
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 8, 17, 9, 30));
+    vi.setSystemTime(new Date('2026-09-18T06:30:00Z'));
     expect(today()).toBe('2026-09-17');
   });
 });
@@ -122,9 +110,9 @@ describe('formatting', () => {
   // Pinned to UTC in the module, so a label cannot name the day before the one
   // it was given. The assertions avoid locale-specific wording.
   it('renders the day it was given, not the one its midnight lands on', () => {
-    expect(formatDay('2026-09-17')).toContain('17');
-    expect(formatDayLong('2026-09-17')).toContain('17');
-    expect(formatDayLong('2026-01-01')).toContain('2026');
+    expect(formatDay('2026-09-17', 'short')).toContain('17');
+    expect(formatDay('2026-09-17', 'full')).toContain('17');
+    expect(formatDay('2026-01-01', 'full')).toContain('2026');
   });
 
   it('names the weekday of the day, not of its local midnight', () => {

@@ -1,7 +1,10 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    // The twin tests import the app's `lib/cadence.ts`, which reaches cubeui's `@/lib/day`
+    // through `lib/periods.ts`. Resolved here only for those tests; server code never imports `@/`.
+    "paths": { "@/*": ["../app/src/*"] }
   },
   "include": ["src/**/*.ts", "codegen.ts"],
   "exclude": ["node_modules", "__generated__"]

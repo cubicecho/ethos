@@ -11,8 +11,8 @@ import { PageLayout } from '@/components/page-layout';
 import { Section } from '@/components/section';
 import { Alert } from '@/components/ui/alert';
 import { Search } from '@/components/ui/icons';
+import { useToday } from '@/components/ui/today';
 import { HabitDocument } from '@/lib/graphql';
-import { useToday } from '@/lib/use-today';
 
 /** One habit: its numbers, and its grid of days to mark. */
 export default function HabitScreen() {

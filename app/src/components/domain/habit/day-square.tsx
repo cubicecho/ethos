@@ -1,7 +1,7 @@
 import { Pressable } from 'react-native';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { describeAmount } from '@/lib/cadence';
-import { formatDayLong } from '@/lib/periods';
+import { formatDay } from '@/lib/day';
 import { cn } from '@/lib/utils';
 import { type DayMeasure, type DayStatus, ENTRY_DONE, ENTRY_SKIPPED, type EntryStatus, nextStatus } from './types';
 
@@ -73,7 +73,7 @@ export function DaySquare({
   onValueChange: (value: DayStatus) => void;
 }) {
   // The outline is the only other thing that says which square is today, and it cannot be heard.
-  const label = `${formatDayLong(day)}${isToday ? ', today' : ''} — ${describeState(value, isFuture, measure)}`;
+  const label = `${formatDay(day, 'full')}${isToday ? ', today' : ''} — ${describeState(value, isFuture, measure)}`;
 
   return (
     <Tooltip>

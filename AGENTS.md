@@ -263,19 +263,21 @@ shows a tally nobody can reproduce by counting squares. They are separate
 packages — the app is bundled by Metro and must not pull the server's Drizzle
 imports into a browser — so the rule is kept by the files being twins rather than
 by an import. Change one, change both; the two `periods.test.ts` suites assert
-the same boundaries on either side. `app/src/lib/cadence.ts` mirrors
+the same boundaries on either side. The app's copy takes the day itself —
+`today`, `addDays`, `daysBetween`, the week's Monday, `formatDay` — from cubeui's
+`@/lib/day` (the `day` item), which counts over the same UTC midnights. `app/src/lib/cadence.ts` mirrors
 `server/src/habits/cadence.ts` the same way, and for the same reason: the form refuses
 an impossible target while it is still being typed, but the server's copy is the
 one that decides.
 
 **The client sends its own `today`.** Every field whose answer depends on which
 period is the current one — `history` and `current` —
-takes a `today` argument, and `useToday()` in `app/src/lib/use-today.ts` is where
+takes a `today` argument, and `useToday()` (cubeui's `today` item, `@/components/ui/today`) is where
 it comes from. A server in Berlin has no business telling someone in Auckland
 that their Monday has not started. The server's own UTC day is a fallback and
 nothing more. `today` is also part of every cache key on the client, which is why
-the hook re-checks the clock on an interval and on `focus` — a tab left open over
-midnight would otherwise keep yesterday's grid.
+the hook re-checks the clock every minute and on `focus` / `visibilitychange` — a tab left open over
+midnight would otherwise keep yesterday's grid. It reads the device's zone: Ethos keeps no zone per user.
 
 **A derived field loads the cadence rather than reading it off the parent.** The
 generated resolvers select the columns the client asked for, so a query for
@@ -552,7 +554,7 @@ one of these has found a decision, not a mistake.
 - **Expo Router, not Vite.** The UI is cubeui's native registry, which is React
   Native primitives and NativeWind; Metro is what bundles those for the web.
 - **`window` and `document` are used unguarded.** The app ships for the web
-  only, so `use-today.ts`, `hotkeys.ts`, the sign-out in `app-sidebar.tsx` and
+  only, so the sign-out in `app-sidebar.tsx` and
   the root `ErrorBoundary` reach for them directly. `auth.ts` and `apollo.ts`
   check `Platform.OS` because they run at import time.
 - **Sign-in is a link or a provider, never a password.** `auth/email.ts` sends

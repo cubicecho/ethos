@@ -8,10 +8,10 @@ import { ListItem } from '@/components/list-item';
 import { PageLayout } from '@/components/page-layout';
 import { ColorDot } from '@/components/ui/color-dot';
 import { Archive } from '@/components/ui/icons';
+import { useToday } from '@/components/ui/today';
 import { asPeriod, describeCadence } from '@/lib/cadence';
 import { ArchivedHabitsDocument } from '@/lib/graphql';
 import { habitPath } from '@/lib/habits';
-import { useToday } from '@/lib/use-today';
 
 /**
  * Habits that have been put down.

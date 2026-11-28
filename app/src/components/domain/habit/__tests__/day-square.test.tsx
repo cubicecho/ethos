@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { formatDayLong } from '@/lib/periods';
+import { formatDay } from '@/lib/day';
 import { TODAY } from '../../__tests__/helpers';
 import { DaySquare } from '../day-square';
 
@@ -32,7 +32,7 @@ function renderSquare(props: Partial<Parameters<typeof DaySquare>[0]> = {}) {
 describe('DaySquare', () => {
   it('carries its day in its label', () => {
     const { square } = renderSquare();
-    expect(square).toHaveAccessibleName(new RegExp(`^${formatDayLong(TODAY)}`));
+    expect(square).toHaveAccessibleName(new RegExp(`^${formatDay(TODAY, 'full')}`));
   });
 
   it.each([

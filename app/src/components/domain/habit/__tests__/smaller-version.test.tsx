@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { formatDayLong } from '@/lib/periods';
+import { formatDay } from '@/lib/day';
 import { SmallerVersionDialog } from '../smaller-version-dialog';
 import { SmallerVersions } from '../smaller-versions';
 import type { HabitEntrySummary } from '../types';
@@ -79,7 +79,7 @@ describe('SmallerVersions', () => {
     );
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(2);
-    expect(within(items[0]).getByText(formatDayLong('2026-09-16'))).toBeTruthy();
+    expect(within(items[0]).getByText(formatDay('2026-09-16', 'full'))).toBeTruthy();
     expect(within(items[0]).getByText('One page')).toBeTruthy();
     expect(within(items[1]).getByText('No note.')).toBeTruthy();
   });

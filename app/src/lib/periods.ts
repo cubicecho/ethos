@@ -1,13 +1,13 @@
 /**
- * Days and periods, as the client counts them.
+ * Periods, as the client counts them.
  *
- * The client's copy of `server/src/habits/periods.ts`, kept identical by hand
- * because Metro must not bundle the server's imports: the grid draws the
- * periods the server tallies. Nothing here constructs a `Date` from
- * a day string, since `new Date('2026-09-17')` is UTC midnight — the sixteenth
- * for most of the Americas. `today()` is the one read of the local clock: which
- * day it is for the person holding the device is what the server needs told.
+ * The client's twin of `server/src/habits/periods.ts`: the grid draws the periods the
+ * server tallies, and Metro must not bundle the server's imports. The day itself —
+ * today, a day moved along the calendar, a day written out — is cubeui's `@/lib/day`,
+ * which works on the same `YYYY-MM-DD` strings over UTC midnight that the server's
+ * `Date.UTC` arithmetic does, so the two copies still draw the same boundaries.
  */
+import { addDays, daysBetween, formatDay, startOfWeek, today } from '@/lib/day';
 
 /** How often a habit is meant to happen. The server's vocabulary, copied. */
 export const Period = { Day: 'day', Week: 'week', Month: 'month' } as const;
@@ -26,43 +26,18 @@ const LAST_PERIOD = {
   [Period.Month]: 'Last month',
 } satisfies Record<Period, string>;
 
-const DAY_MS = 86_400_000;
 const DAYS_PER_WEEK = 7;
 const DECEMBER = 12;
 /** How much of a `YYYY-MM-DD` names the month. */
 const MONTH_LENGTH = 'YYYY-MM'.length;
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * A month or a date as two digits.
- *
- * @param value - The number.
- * @returns The number, zero-padded.
- */
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-/**
- * The day it is here, in the device's own zone.
- *
- * @param [at] - The instant to read the day from.
- * @returns The day, as `YYYY-MM-DD`.
- */
-export function today(at: Date = new Date()): string {
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-}
-
-/**
- * A `YYYY-MM-DD` as milliseconds at UTC midnight.
+ * A `YYYY-MM-DD` as milliseconds at UTC midnight, for the formatters pinned to UTC.
  *
  * @param day - The day string.
- * @returns Milliseconds since the epoch, or NaN when the string is not that shape.
+ * @returns Milliseconds since the epoch.
  */
 function toUtc(day: string): number {
-  if (DAY_PATTERN.test(day) === false) {
-    return Number.NaN;
-  }
   const [year, month, date] = day.split('-').map(Number);
   return Date.UTC(year, month - 1, date);
 }
@@ -78,28 +53,6 @@ function fromUtc(milliseconds: number): string {
 }
 
 /**
- * The day `count` days after `day`.
- *
- * @param day - A `YYYY-MM-DD` day.
- * @param count - Days to add; negative goes back.
- * @returns The day.
- */
-export function addDays(day: string, count: number): string {
-  return fromUtc(toUtc(day) + count * DAY_MS);
-}
-
-/**
- * Whole days from `from` to `to`. Negative when `to` is earlier.
- *
- * @param from - The day counted from.
- * @param to - The day counted to.
- * @returns The number of days.
- */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
-}
-
-/**
  * The first day of the period `day` falls in. Weeks start on Monday (ISO 8601).
  *
  * @param period - The kind of period.
@@ -111,8 +64,7 @@ export function periodStart(period: Period, day: string): string {
     return day;
   }
   if (period === Period.Week) {
-    const weekday = new Date(toUtc(day)).getUTCDay();
-    return addDays(day, -((weekday + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK));
+    return startOfWeek(day);
   }
   return `${day.slice(0, MONTH_LENGTH)}-01`;
 }
@@ -193,32 +145,9 @@ export function daysOf(range: PeriodRange): string[] {
   return Array.from({ length: daysBetween(range.start, range.end) }, (_, index) => addDays(range.start, index));
 }
 
+/** Pinned to UTC like the arithmetic: a day string is written as the day it says. */
 const MONTH_FORMAT = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
-const SHORT_DAY_FORMAT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const LONG_DAY_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: 'UTC' });
 const WEEKDAY_INITIAL_FORMAT = new Intl.DateTimeFormat(undefined, { weekday: 'narrow', timeZone: 'UTC' });
-
-/**
- * A day in its short form. Every formatter above is pinned to UTC, as the arithmetic
- * is: a day string is rendered as the day it says, not as whatever instant it would
- * be if the reader's zone were applied to its midnight.
- *
- * @param day - A `YYYY-MM-DD` day.
- * @returns The day in its short form.
- */
-export function formatDay(day: string): string {
-  return SHORT_DAY_FORMAT.format(new Date(toUtc(day)));
-}
-
-/**
- * A day in its long form, pinned to UTC like `formatDay`.
- *
- * @param day - A `YYYY-MM-DD` day.
- * @returns The formatted day.
- */
-export function formatDayLong(day: string): string {
-  return LONG_DAY_FORMAT.format(new Date(toUtc(day)));
-}
 
 /**
  * The first letter of a day's weekday.
@@ -252,5 +181,5 @@ export function periodLabel(period: Period, start: string, from: string = today(
   if (period === Period.Month) {
     return MONTH_FORMAT.format(new Date(toUtc(start)));
   }
-  return formatDay(start);
+  return formatDay(start, 'short');
 }

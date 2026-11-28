@@ -1,15 +1,6 @@
 // Every number a maintainer might want to change, in one place. This file
 // imports nothing, computes nothing and reads no environment.
 
-export interface TodaySettings {
-  /** How often the open app asks the clock whether the day has turned. */
-  pollSeconds: number;
-}
-
-export const TODAY_DEFAULTS: Readonly<TodaySettings> = Object.freeze({
-  pollSeconds: 60,
-});
-
 export interface HistorySettings {
   /** How many periods the grid draws. `HabitHistoryFields` asks for the same number. */
   periods: number;
