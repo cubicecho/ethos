@@ -8,12 +8,12 @@ import { LoadState } from '@/components/domain/query/load-state';
 import { EmptyState } from '@/components/empty-state';
 import { PageLayout } from '@/components/page-layout';
 import { Button } from '@/components/ui/button';
+import { useHotkey } from '@/components/ui/hotkey';
 import { Plus } from '@/components/ui/icons';
+import { useToday } from '@/components/ui/today';
+import { formatDay } from '@/lib/day';
 import { HabitsDocument } from '@/lib/graphql';
 import { nextPosition } from '@/lib/habits';
-import { useHotkey } from '@/lib/hotkeys';
-import { formatDayLong } from '@/lib/periods';
-import { useToday } from '@/lib/use-today';
 
 /**
  * Today. The whole app, most days.
@@ -30,17 +30,14 @@ export default function TodayScreen() {
   // position kept in state would go stale the moment a habit was added.
   const habits = habitsQuery.data?.habits ?? [];
 
-  useHotkey('n', (event) => {
-    event.preventDefault();
-    setIsCreating(true);
-  });
+  useHotkey('n', () => setIsCreating(true));
 
   return (
     <>
       <PageLayout
         width="prose"
         title="Today"
-        description={formatDayLong(today)}
+        description={formatDay(today, 'full')}
         actionSlot={
           <Button
             size="sm"

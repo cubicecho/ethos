@@ -8,6 +8,11 @@ const alias = [
   { find: /^graphql$/, replacement: path.resolve(import.meta.dirname, './node_modules/graphql/index.js') },
 ];
 
+// Every test runs west of Greenwich, set here before any worker starts so the whole
+// process reads it: a day string read as UTC midnight is the evening before there, so
+// a formatter or a `today()` that slips into UTC fails here, not by luck of the CI's zone.
+process.env.TZ = 'America/Los_Angeles';
+
 // Two projects, because one global `environment` cannot be both worlds. The
 // server and db tests run a real Postgres in-process and must not pay for a DOM;
 // the component tests are a DOM and nothing else.

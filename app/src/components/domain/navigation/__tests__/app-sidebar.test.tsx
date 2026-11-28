@@ -22,7 +22,7 @@ vi.mock('expo-router', () => ({
     asChild ? cloneElement(children as ReactElement<{ href: string }>, { href }) : <a href={href}>{children}</a>,
 }));
 
-vi.mock('@/lib/use-today', () => ({ useToday: () => '2026-09-17' }));
+vi.mock('@/components/ui/today', () => ({ useToday: () => '2026-09-17' }));
 
 vi.mock('@/lib/auth', () => ({ clearToken: vi.fn() }));
 

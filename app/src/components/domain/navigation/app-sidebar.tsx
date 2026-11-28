@@ -9,10 +9,10 @@ import { Sidebar, SidebarItem, SidebarSection } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
 import { ColorDot } from '@/components/ui/color-dot';
 import { Archive, Calendar, LogOut, Plus, Settings } from '@/components/ui/icons';
+import { useToday } from '@/components/ui/today';
 import { clearToken } from '@/lib/auth';
 import { HabitsDocument, SignOutDocument } from '@/lib/graphql';
 import { habitPath, nextPosition } from '@/lib/habits';
-import { useToday } from '@/lib/use-today';
 
 /** The persistent shell: today, and every habit, always one click away. */
 export function AppSidebar() {

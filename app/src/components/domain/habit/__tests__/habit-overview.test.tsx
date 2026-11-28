@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { formatDayLong, periodOf } from '@/lib/periods';
+import { formatDay } from '@/lib/day';
+import { periodOf } from '@/lib/periods';
 import { HabitOverview } from '../habit-overview';
 import type { HabitEntrySummary, HabitOverviewSummary, HabitPeriodSummary } from '../types';
 
@@ -57,7 +58,7 @@ const entry = (day: string, status: string, overrides: Partial<HabitEntrySummary
 
 const row = (name: string) => screen.getByRole('listitem', { name });
 const square = (name: string, day: string) =>
-  within(row(name)).getByRole('button', { name: new RegExp(formatDayLong(day)) });
+  within(row(name)).getByRole('button', { name: new RegExp(formatDay(day, 'full')) });
 
 function renderOverview(habits: HabitOverviewSummary[], range = THIS_WEEK) {
   const onValueChange = vi.fn();
@@ -111,7 +112,7 @@ describe('HabitOverview', () => {
   it('says which square is today, and says it of no other', () => {
     renderOverview([habit()]);
     expect(within(row('Read')).getAllByRole('button', { name: /, today — / })).toHaveLength(1);
-    expect(square('Read', TODAY).getAttribute('aria-label')).toBe(`${formatDayLong(TODAY)}, today — not kept`);
+    expect(square('Read', TODAY).getAttribute('aria-label')).toBe(`${formatDay(TODAY, 'full')}, today — not kept`);
   });
 
   it('says a smaller version in the label, and draws it as kept', () => {

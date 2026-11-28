@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { describeAmount } from '@/lib/cadence';
+import { formatDay } from '@/lib/day';
 import { joinStats } from '@/lib/format';
-import { formatDayLong } from '@/lib/periods';
 import type { HabitEntrySummary } from './types';
 
 /** The days a habit was kept as a smaller version, newest first, with how much and what was done instead. */
@@ -20,7 +20,7 @@ export function SmallerVersions({
             {/* The amount beside the day, so a smaller version with no note still says how much. */}
             <Text className="text-foreground/60 text-xs">
               {joinStats(
-                formatDayLong(entry.day),
+                formatDay(entry.day, 'full'),
                 entry.dailyAmount > 1 && describeAmount(entry.amount, entry.dailyAmount),
               )}
             </Text>

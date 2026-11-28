@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { daysOf, formatDayLong, periodOf, weekdayInitial } from '@/lib/periods';
+import { formatDay } from '@/lib/day';
+import { daysOf, periodOf, weekdayInitial } from '@/lib/periods';
 import { HabitGrid } from '../habit-grid';
 import type { HabitEntrySummary, HabitPeriodSummary, HabitSummary } from '../types';
 
@@ -57,7 +58,7 @@ const entry = (day: string, status: string, overrides: Partial<HabitEntrySummary
 const INITIALS = daysOf(periodOf('week', TODAY)).map(weekdayInitial);
 const weekdayHeader = () => screen.queryAllByText((text) => INITIALS.includes(text));
 
-const square = (day: string) => screen.getByRole('button', { name: new RegExp(formatDayLong(day)) });
+const square = (day: string) => screen.getByRole('button', { name: new RegExp(formatDay(day, 'full')) });
 
 function renderGrid(props: Partial<Parameters<typeof HabitGrid>[0]> = {}) {
   const onValueChange = vi.fn();

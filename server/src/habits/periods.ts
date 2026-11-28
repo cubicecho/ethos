@@ -6,8 +6,9 @@ import { badInput } from '../core/errors.ts';
 // Nothing here constructs a local `Date`: a day is a label, not an instant, and
 // `new Date('2026-09-17')` is UTC midnight — the sixteenth for most of the
 // Americas. All arithmetic goes through `Date.UTC`, where the offset is zero.
-// `app/src/lib/periods.ts` is the client's copy, kept identical so the grid
-// draws the periods the tally is counted over.
+// `app/src/lib/periods.ts` is the client's twin, on cubeui's day arithmetic, and
+// both `periods.test.ts` suites assert the same boundaries so the grid draws the
+// periods the tally is counted over.
 
 const DAY_MS = 86_400_000;
 const DAYS_PER_WEEK = 7;
