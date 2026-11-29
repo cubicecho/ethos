@@ -1,10 +1,11 @@
+import { ProviderSource } from '@cubicecho/better-auth-oidc-pairing';
 import { assertObjectType, extendSchema, type GraphQLSchema, parse } from 'graphql';
-import { secureLocalNet, serverUrl } from '../core/config.ts';
+import { secureLocalNet } from '../core/config.ts';
 import { type Context, Credential } from '../core/context.ts';
 import { forbidden, unauthenticated } from '../core/errors.ts';
-import { SSO_START_PATH } from '../http/sso.ts';
+import { ssoSignInPath, ssoSignInUrl } from '../http/sso.ts';
 import { deviceClientId } from '../sso/device-client.ts';
-import { effectiveOidc } from '../sso/settings.ts';
+import { listProviders } from '../sso/resolvers.ts';
 import { sendsMagicLinks } from './better-auth.ts';
 
 const AUTH_SDL = parse(`
@@ -14,20 +15,25 @@ const AUTH_SDL = parse(`
     secureLocalNet: Boolean!
     """The instance can email sign-in links."""
     magicLink: Boolean!
-    """The OIDC provider to sign in with (OIDC_ISSUER, or the paired one), or null when there is none."""
-    sso: SsoProvider
+    """The OIDC providers to sign in with (OIDC_ISSUER's and the paired ones), one button each. Empty when none."""
+    ssoProviders: [SsoProvider!]!
   }
 
   """An OpenID Connect provider the sign-in page offers."""
   type SsoProvider {
+    """The provider's id: the last part of its sign-in and callback paths."""
+    providerId: String!
     """What the button calls it (OIDC_NAME, or the name in the setup URL)."""
     name: String!
-    """Where the button sends the browser. Absolute: in development the server is not the app's origin."""
+    """Where the button sends the browser, on this server's origin."""
+    signInPath: String!
+    """The same, absolute: in development the server is not the app's origin, so this is what the app links to."""
     signInUrl: String!
     """
-    The public client a device app (Home Assistant) uses at the provider for the device flow: OIDC_DEVICE_CLIENT_ID,
-    else the one pairing registered once the provider has turned its device flow on, else null. Its access tokens,
-    issued for this server's API audience, are accepted as a bearer.
+    The public client a device app (Home Assistant) uses at this provider for the device flow: for OIDC_ISSUER's,
+    OIDC_DEVICE_CLIENT_ID; for a paired one, the one pairing registered once the provider has turned its device flow
+    on (or OIDC_DEVICE_CLIENT_ID, with no OIDC_ISSUER); else null. Its access tokens, issued for this server's API
+    audience, are accepted as a bearer.
     """
     deviceClientId: String
   }
@@ -81,18 +87,20 @@ export function applyAuthExtension(schema: GraphQLSchema): GraphQLSchema {
   const queries = assertObjectType(extendedSchema.getType('Query')).getFields();
 
   queries.authConfig.resolve = async (_parent: unknown, _args: unknown, context: Context) => {
-    const { config: oidc, source } = await effectiveOidc(context.db);
+    const { providers } = await listProviders(context);
+    const hasEnvProvider = providers.some((provider) => provider.source === ProviderSource.Env);
     return {
       secureLocalNet: secureLocalNet(),
       magicLink: sendsMagicLinks(context.auth),
-      sso:
-        oidc === null
-          ? null
-          : {
-              name: oidc.name,
-              signInUrl: `${serverUrl()}${SSO_START_PATH}`,
-              deviceClientId: await deviceClientId(context.db, source),
-            },
+      ssoProviders: await Promise.all(
+        providers.map(async (provider) => ({
+          providerId: provider.providerId,
+          name: provider.name,
+          signInPath: ssoSignInPath(provider.providerId),
+          signInUrl: ssoSignInUrl(provider.providerId),
+          deviceClientId: await deviceClientId(context.db, provider, hasEnvProvider),
+        })),
+      ),
     };
   };
 

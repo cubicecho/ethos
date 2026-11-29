@@ -1,8 +1,10 @@
 import type { DB } from '@ethos/db';
 import cors from 'cors';
 import express, { type Express } from 'express';
-import { type AuthHost, createAuthHost } from '../auth/auth-host.ts';
+import type { Auth } from '../auth/better-auth.ts';
+import { createProviderTokens } from '../auth/provider-tokens.ts';
 import { createRateLimiter, type RateLimiter } from '../auth/rate-limit.ts';
+import { oidcApiAudience } from '../core/config.ts';
 import { HTTP_DEFAULTS, type HttpSettings } from '../core/defaults.ts';
 import { HttpStatus } from '../core/wire.ts';
 import { createSchema } from '../graphql/build-schema.ts';
@@ -17,10 +19,10 @@ import { createStaticHandler } from './static.ts';
 export interface AppDeps {
   db: DB;
   /**
-   * Hands out the current auth instance. Tests pass a `fixedAuthHost` over one that captures links;
-   * the default is `createAuthHost(db)`, which reads the paired provider, so migrations must have run.
+   * The auth instance, built once (index.ts). Tests pass one that captures links. A pairing is a row the
+   * pairing plugin reads per sign-in, so nothing is ever rebuilt.
    */
-  authHost?: AuthHost;
+  auth: Auth;
   /** Sign-in throttle. Tests pass a tighter one; the default is `createRateLimiter()`. */
   limiter?: RateLimiter;
   /** Origins a browser may call from, or `true` for any. The default is none but the app's own. */
@@ -45,7 +47,7 @@ export interface AppDeps {
  */
 export async function createApp({
   db,
-  authHost,
+  auth,
   limiter = createRateLimiter(),
   allowedOrigins = [],
   trustProxy = HTTP_DEFAULTS.trustProxy,
@@ -58,8 +60,9 @@ export async function createApp({
   app.set('trust proxy', trustProxy);
   app.use(cors({ origin: allowedOrigins }));
   const { schema } = createSchema(db);
-  const host = authHost ?? (await createAuthHost(db));
-  const contextFor = createContextFactory({ db, authHost: host, limiter });
+  // One for the app's life: it keeps each provider's keys between requests.
+  const providerTokens = createProviderTokens(oidcApiAudience());
+  const contextFor = createContextFactory({ db, auth, providerTokens, limiter });
   const graphql = createGraphQLHandler(schema, contextFor);
   app.use(graphql.graphqlEndpoint, express.json({ limit: HTTP_DEFAULTS.bodyLimit }));
   // `all`, not `use`: a mounted `use` strips the path, and Yoga matches graphqlEndpoint itself.
@@ -81,9 +84,9 @@ export async function createApp({
   });
   // Before the static handler, whose fallback would answer both paths with the app. Always
   // mounted, because a provider can be paired while the server runs.
-  mountSso(app, host);
-  // Where a device app learns which provider issues tokens for this API (RFC 9728).
-  mountProtectedResource(app, host);
+  mountSso(app, auth);
+  // Where a device app learns which providers issue tokens for this API (RFC 9728).
+  mountProtectedResource(app, db);
   if (staticDir !== undefined) {
     const serveStatic = createStaticHandler(staticDir);
     app.use((request, response) => serveStatic(request, response));

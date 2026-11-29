@@ -5,7 +5,6 @@ import { eq } from 'drizzle-orm';
 import express from 'express';
 import { type CryptoKey, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fixedAuthHost } from '../../auth/auth-host.ts';
 import { API_KEY_HEADER, type Auth } from '../../auth/better-auth.ts';
 import { ACCESS_TOKEN_TYP } from '../../auth/provider-tokens.ts';
 import { OIDC_PROVIDER_ID, type OidcConfig, oidcApiAudience, serverUrl } from '../../core/config.ts';
@@ -23,10 +22,11 @@ import {
   type TestDb,
 } from '../helpers.ts';
 
-// Access tokens the OIDC provider issued for this API (RFC 9068), as a device
+// Access tokens an OIDC provider issued for this API (RFC 9068), as a device
 // app (Home Assistant) sends them after the device flow: against the real app
-// over HTTP, with a stand-in provider serving discovery and a JWKS on a
-// loopback port, and tokens signed with its key here.
+// over HTTP, with stand-in providers serving discovery and a JWKS on a loopback
+// port, and tokens signed with their keys here. The environment's provider is
+// the `oidc` row the pairing plugin writes; a paired one is a row of its own.
 
 const HABITS = '{ habits { id name } }';
 const CREATE_HABIT = 'mutation ($values: CreateHabitInput!) { createHabit(values: $values) { id } }';
@@ -148,24 +148,43 @@ let adaHabitId: string;
 let graceHabitId: string;
 
 /**
- * Serves the real app, with or without the stand-in provider in effect.
+ * Serves the real app, with or without the stand-in provider in effect as the environment's.
  *
  * @param withProvider - Whether the provider is the instance's.
  */
 async function serve(withProvider: boolean): Promise<void> {
-  const oidc: OidcConfig | null = withProvider
+  const pinned: OidcConfig | null = withProvider
     ? {
         issuer: provider.issuer,
         clientId: 'ethos',
-        clientSecret: undefined,
+        clientSecret: 'ethos-secret',
         clientAuth: 'client_secret_basic',
         name: 'heautou',
       }
     : null;
-  auth = createTestAuth(db, oidc).auth;
-  const app = await createApp({ db, authHost: fixedAuthHost(auth, oidc), mcp: true });
+  auth = createTestAuth(db, { pinned }).auth;
+  // The plugin writes (or removes) the environment's row at its first request, as index.ts makes happen at boot.
+  await auth.api.listOidcProviders({ headers: new Headers() });
+  const app = await createApp({ db, auth, mcp: true });
   ethos = createServer(app);
   base = await listen(ethos);
+}
+
+/**
+ * Keeps a provider as a paired one, as pairing it would.
+ *
+ * @param providerId - Its id.
+ * @param issuer - Its issuer.
+ */
+async function pairProvider(providerId: string, issuer: string): Promise<void> {
+  await db.insert(dbSchema.ssoProviders).values({
+    providerId,
+    issuer,
+    domain: new URL(issuer).hostname,
+    name: providerId,
+    source: 'paired',
+    oidcConfig: JSON.stringify({ clientId: 'ethos', clientSecret: 'ethos-secret' }),
+  });
 }
 
 /**
@@ -368,6 +387,50 @@ describe('with no provider', () => {
   it('sends no challenge', async () => {
     const { response } = await post(bearer(await provider.mint()), HABITS);
     expect(response.headers.get('www-authenticate')).toBeNull();
+  });
+});
+
+describe('several providers', () => {
+  let other: FakeProvider;
+
+  beforeEach(async () => {
+    other = await startProvider();
+    await serve(true);
+    await pairProvider('keycloak', other.issuer);
+  });
+
+  afterEach(async () => {
+    await other.close();
+  });
+
+  it("maps a token through the accounts of the provider that issued it, and no other's", async () => {
+    // The same `sub` at the other provider is somebody else, or nobody at all.
+    expect(await codeFor(await other.mint())).toBe(ErrorCode.Unauthenticated);
+    await db.insert(dbSchema.accounts).values({ userId: graceId, providerId: 'keycloak', accountId: SUB });
+    const { body } = await post(bearer(await other.mint()), HABITS);
+    expect(body.data.habits).toEqual([{ id: graceHabitId, name: 'Run' }]);
+    // And the environment's provider still signs in its own person.
+    expect((await post(bearer(await provider.mint()), HABITS)).body.data.habits).toEqual([
+      { id: adaHabitId, name: 'Read' },
+    ]);
+  });
+
+  it('refuses a token that names one provider but is signed by another', async () => {
+    await db.insert(dbSchema.accounts).values({ userId: graceId, providerId: 'keycloak', accountId: SUB });
+    const forged = await provider.mint({ issuer: other.issuer });
+    expect(await codeFor(forged)).toBe(ErrorCode.Unauthenticated);
+  });
+
+  it('stops counting a provider the moment it is unpaired', async () => {
+    await db.insert(dbSchema.accounts).values({ userId: graceId, providerId: 'keycloak', accountId: SUB });
+    expect(await codeFor(await other.mint())).toBeUndefined();
+    await db.delete(dbSchema.ssoProviders).where(eq(dbSchema.ssoProviders.providerId, 'keycloak'));
+    expect(await codeFor(await other.mint())).toBe(ErrorCode.Unauthenticated);
+  });
+
+  it('names every provider in the protected-resource metadata', async () => {
+    const response = await fetch(`${base}${PROTECTED_RESOURCE_PATH}`);
+    expect((await response.json()).authorization_servers).toEqual([provider.issuer, other.issuer].sort());
   });
 });
 

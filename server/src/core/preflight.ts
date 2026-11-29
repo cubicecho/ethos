@@ -68,3 +68,10 @@ const isKnownClientAuth = (OIDC_CLIENT_AUTH_METHODS as readonly string[]).includ
 if (oidcClientAuth !== '' && isKnownClientAuth === false) {
   fatal(`OIDC_CLIENT_AUTH must be one of ${OIDC_CLIENT_AUTH_METHODS.join(', ')}.`);
 }
+// @better-auth/sso has no public clients: the token endpoint is always sent a secret.
+const oidcClientSecret = process.env.OIDC_CLIENT_SECRET?.trim() ?? '';
+if (oidcIssuer !== '' && oidcClientSecret === '') {
+  fatal(
+    'OIDC_CLIENT_SECRET is required with OIDC_ISSUER: OIDC sign-in needs a confidential client. Make the client at your provider confidential and set its secret, or unset OIDC_ISSUER and pair the provider from the login page instead.',
+  );
+}

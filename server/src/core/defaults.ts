@@ -63,6 +63,13 @@ export interface AuthSettings {
   oidcClientAuth: 'client_secret_basic' | 'client_secret_post';
   /** How long pairing waits on the provider before calling it unreachable. */
   oidcPairingTimeoutMs: number;
+  /** How many providers may be paired from setup URLs at once, beside the environment's. */
+  oidcMaxProviders: number;
+  /**
+   * How long after the server starts a provider may be paired from the login page of an instance with no
+   * accounts. After that, only the admin pairs, from Settings.
+   */
+  ssoSetupWindowMinutes: number;
   /**
    * How long the answer to "has the provider turned the paired device client's device flow on?" is kept before
    * asking again. `authConfig` is read signed out, so this bounds how often reading it calls the provider.
@@ -84,6 +91,8 @@ export const AUTH_DEFAULTS: Readonly<AuthSettings> = Object.freeze({
   // The default the OIDC spec names.
   oidcClientAuth: 'client_secret_basic',
   oidcPairingTimeoutMs: 10_000,
+  oidcMaxProviders: 5,
+  ssoSetupWindowMinutes: 15,
   deviceClientCheckSeconds: 60,
   providerTokenClockToleranceSeconds: 30,
   providerTokenFetchTimeoutMs: 5_000,

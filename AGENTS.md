@@ -64,7 +64,7 @@ ethos/
 │       │   └── context.ts       # The GraphQL context type
 │       ├── http/            # Plain HTTP, nothing GraphQL
 │       │   ├── app.ts           # The Express app: every route, in order
-│       │   ├── sso.ts           # The OIDC sign-in's start and callback, which a browser is sent to
+│       │   ├── sso.ts           # The OIDC sign-in's start and callback, carried to the pairing plugin's routes
 │       │   ├── protected-resource.ts # RFC 9728 metadata, and the challenge a refused bearer gets
 │       │   └── static.ts        # Serves the built web client
 │       ├── graphql/         # The schema, and what applies to every table in it
@@ -80,20 +80,19 @@ ethos/
 │       ├── auth/            # Signing in, and who a request is
 │       │   ├── better-auth.ts   # The better-auth instance, and whose a session or an API key is
 │       │   ├── caller.ts        # Who a request is: an API key, then a provider token, then a session
-│       │   ├── provider-tokens.ts # The OIDC provider's access tokens as a person's bearer (RFC 9068)
-│       │   ├── auth-host.ts     # Holds the current instance and its token verifier, and rebuilds both when the provider changes
-│       │   ├── admin.ts         # The instance's admin: the first account
+│       │   ├── provider-tokens.ts # The OIDC providers' access tokens as a person's bearer (RFC 9068)
+│       │   ├── admin.ts         # The instance's admin (the first account), the setup window, and who may pair
 │       │   ├── endpoints.ts     # better-auth's own endpoints as GraphQL: signInMagicLink, magicLinkVerify, sessions, signOut, API keys
 │       │   ├── api-keys.ts      # SDL extension: apiKeys, and that only a session manages keys
 │       │   ├── resolvers.ts     # SDL extension: authConfig, requireAuth, and what only a session may do
 │       │   ├── email.ts         # Sends a sign-in link through SMTP_URL
 │       │   ├── throttle.ts      # Which sign-in flows are limited, and by what key
 │       │   └── rate-limit.ts    # In-process limiter for sign-in requests
-│       ├── sso/             # Pairing with an OIDC provider from the app
-│       │   ├── pairing.ts       # Setup URLs, and registering with a provider (RFC 7591 / 7592)
-│       │   ├── settings.ts      # The paired provider's row, and which provider is in effect
-│       │   ├── device-client.ts # Which client device apps use, and whether the provider has turned it on
-│       │   └── resolvers.ts     # SDL extension: ssoSetup, pairSso, unpairSso
+│       ├── sso/             # OIDC providers, kept by @cubicecho/better-auth-oidc-pairing
+│       │   ├── providers.ts     # The providers in effect, read from the plugin's table (tokens, RFC 9728 metadata)
+│       │   ├── device-client.ts # The device client pairing registers beside each provider, and whether it is on
+│       │   ├── migrate.ts       # The boot move from oidc_settings to sso_providers and sso_device_clients
+│       │   └── resolvers.ts     # SDL extension: ssoSetup, pairSso, unpairSso, over the plugin's auth.api
 │       ├── habits/          # The habit domain
 │       │   ├── resolvers.ts     # SDL extension for what CRUD cannot express
 │       │   ├── periods.ts       # Where the period boundaries are drawn
@@ -348,39 +347,54 @@ could mint keys could mint its own successor. The plugin's own rate limit (ten
 requests a day) is off, because anything that polls would hit it by breakfast.
 
 **A provider access token is a person, but not a session.** A device app (Home
-Assistant) runs the device flow at the OIDC provider and sends its access token
-as `Authorization: Bearer`. `auth/provider-tokens.ts` accepts it only while a
-provider is in effect: signed with a key from the provider's JWKS by an
-asymmetric algorithm it advertises (`PROVIDER_TOKEN_ALGORITHMS`; never `none` or
-HS*), `iss` the provider's, `aud` including `OIDC_API_AUDIENCE`, `typ` `at+jwt`,
-inside `AUTH_DEFAULTS.providerTokenClockToleranceSeconds`. Its `sub` becomes a
-user only through the `accounts` row for `OIDC_PROVIDER_ID` (`userForSubject`),
+Assistant) runs the device flow at an OIDC provider and sends its access token
+as `Authorization: Bearer`. `auth/provider-tokens.ts` accepts it only from a
+provider in effect, read per request from the pairing plugin's `sso_providers`
+rows (`sso/providers.ts`): the token's `iss` picks the provider, and it must be
+signed with a key from that provider's JWKS by an asymmetric algorithm it
+advertises (`PROVIDER_TOKEN_ALGORITHMS`; never `none` or HS*), `iss` the
+provider's, `aud` including `OIDC_API_AUDIENCE`, `typ` `at+jwt`, inside
+`AUTH_DEFAULTS.providerTokenClockToleranceSeconds`. Its `sub` becomes a user
+only through the `accounts` row for **that** provider's id (`userForSubject`),
 **never by email**, so the person signs in through the browser once first. It
 reads and writes every row a session can. What it may not do is what a key may
 not: sign in or out, see sessions, or mint, list and revoke keys, all FORBIDDEN by
 `refuseUnlessSession`. better-auth finds no session behind it to act on, and a key
 it minted would outlive a token the provider expires in minutes and can revoke;
-keys are minted on a session, in Settings. The verifier is built with the auth
-instance (`authHost.providerTokens()`), so a new pairing never trusts the last
-provider's keys. `http/protected-resource.ts` serves RFC 9728 metadata at
-`/.well-known/oauth-protected-resource`, and a refused bearer on `/graphql` gets
-a `WWW-Authenticate` challenge on its 200 (GraphQL never answers 401).
-`OIDC_API_AUDIENCE` is environment only, for a paired provider too. The device
-client (`authConfig.sso.deviceClientId`) is `OIDC_DEVICE_CLIENT_ID`, else the
-public client pairing registers with the same setup token when discovery offers
-the device flow (`sso/pairing.ts`), told to device apps only while its RFC 7592
-registration lists the device code grant (`sso/device-client.ts`, asked at most
-every `AUTH_DEFAULTS.deviceClientCheckSeconds`): heautou holds it back until its
-admin turns it on. A provider that refuses the second registration leaves
-pairing done without one, and unpairing deletes both clients. Pairing also
-registers `client_uri: serverUrl()`, under which the RFC 9728 metadata is how
-heautou finds the API to offer its admin. Telos ends a live board when the token expires
+keys are minted on a session, in Settings. The verifier lives as long as the app
+(`createApp`) and keeps each issuer's keys, dropping an issuer's the first token
+after its provider is gone, so an unpaired provider's tokens stop at once.
+`http/protected-resource.ts` serves RFC 9728 metadata at
+`/.well-known/oauth-protected-resource`, naming every provider's issuer, and a
+refused bearer on `/graphql` gets a `WWW-Authenticate` challenge on its 200
+(GraphQL never answers 401). `OIDC_API_AUDIENCE` is environment only, for a
+paired provider too.
+
+**The device client is per provider, and the plugin's hooks keep it.** Each
+`authConfig.ssoProviders` entry has its `deviceClientId`. For the environment's
+provider that is `OIDC_DEVICE_CLIENT_ID`. For a paired one it is the public
+"Ethos devices" client pairing registers with the same setup token when the
+discovery document offers the device flow: the plugin's `afterPair` is
+`keepDeviceClient` (`sso/device-client.ts`), which stores it in
+`sso_device_clients` under the plugin's `providerId`. A provider that refuses the
+second registration leaves pairing done without one, as before the plugin, so
+`afterPair` throws (and the plugin undoes the pairing) only when a registered
+client cannot be stored, after deleting it at the provider. `afterUnpair` is
+`forgetDeviceClient`: RFC 7592 delete, then the row, whatever the provider says.
+It is told to device apps only while its registration lists the device code
+grant (asked at most every `AUTH_DEFAULTS.deviceClientCheckSeconds`): heautou
+holds it back until its admin turns it on. With no `OIDC_ISSUER`,
+`OIDC_DEVICE_CLIENT_ID` still wins for a paired provider, as when there could be
+only one. Pairing registers `client_uri: serverUrl()` (the plugin's
+`clientMetadata`), under which the RFC 9728 metadata is how heautou finds the API
+to offer its admin. Telos ends a live board when the token expires
 (`credential-expiry.ts`); Ethos has no subscriptions, so each request checking
 the token is the whole of it.
 
 **Report `NOT_FOUND`, never `FORBIDDEN`.** "You may not touch this" confirms the
 row exists, which is itself something the caller is not entitled to know. The
-`FORBIDDEN`s are `pairSso`/`unpairSso`, which are about the instance, not a row,
+`FORBIDDEN`s are `pairSso`/`unpairSso`, which are about the instance, not a row
+(`unpairSso` of an id no provider has is `NOT_FOUND`: that is a row),
 and an API key or a provider token reaching for keys, sessions or sign-in, which
 is about the credential: in neither is there a row whose existence would be given
 away.
@@ -573,16 +587,39 @@ one of these has found a decision, not a mistake.
   with session tokens, so `/mcp` leaves them out. The exception is the OIDC sign-in in
   `http/sso.ts`, because a browser has to be sent to the provider and back; it
   ends in a one-time token the app swaps for a bearer session
-  (`verifyOneTimeToken`), never in a cookie. better-auth's four tables are
-  `AUTH_TABLES` and `oidc_settings` is `SERVER_TABLES`, both in `exclude` in
-  `tenancy.ts`, which is why they need no `scope`.
-- **An OIDC provider can be paired from the app.** Pasting a provider's setup
-  URL registers Ethos with it (Dynamic Client Registration) and `AuthHost`
-  rebuilds better-auth, so the login button appears without a restart. Anyone
-  may pair while there are no accounts, and only the admin after; the first
-  account is the admin. `OIDC_ISSUER` in the environment wins and is read-only
-  from the app. The callback is on `SERVER_URL`, which in development is not
-  `APP_URL`.
+  (`verifyOneTimeToken`, which is the pairing plugin's `verifyOidcSignIn` served
+  under the old name), never in a cookie. better-auth's four tables are
+  `AUTH_TABLES`, and `oidc_settings`, `sso_providers` and `sso_device_clients`
+  are `SERVER_TABLES`, all in `exclude` in `tenancy.ts`, which is why they need no
+  `scope`. `sso_providers` is also `ssoProvider` in the drizzle adapter's schema.
+- **OIDC providers are `@better-auth/sso` rows, paired from the app.** The work
+  is `@cubicecho/better-auth-oidc-pairing`'s (`oidcPairingPlugins` in
+  `auth/better-auth.ts`). Pasting a setup URL registers Ethos (Dynamic Client
+  Registration) and stores a row the plugin reads per sign-in, so the button
+  appears at once: the instance is built once, at boot, and never rebuilt, and
+  `index.ts` calls `auth.api.listOidcProviders` once so a bad table stops the
+  boot. Up to `AUTH_DEFAULTS.oidcMaxProviders` are paired beside the environment's
+  (`OIDC_ISSUER`), which is passed as `pinned` (id `oidc`) by `index.ts` alone,
+  `null` when unset; every other instance (the one describing the GraphQL fields,
+  tests) leaves `pinned` out, so it never touches that row. Who may pair is
+  `mayChangeSignIn` (`auth/admin.ts`), which the plugin asks with the session from
+  the request's headers: the admin at any time, or anyone while there are no
+  accounts but only within `AUTH_DEFAULTS.ssoSetupWindowMinutes` of the server
+  starting (`startedAt`, captured first in `index.ts`). Refusals carry the
+  plugin's code as `extensions.reason` (`SETUP_WINDOW_CLOSED` for a closed window).
+  better-auth's base URL is `SERVER_URL`, which in development is not `APP_URL`,
+  so `signedInURL` and `errorURL` are absolute `appUrl()` URLs and
+  `trustedOrigins` keeps the app's origin; `authConfig.ssoProviders[].signInUrl`
+  is absolute for the same reason. The sign-in starts at
+  `/api/auth/oidc-pairing/sign-in/<id>` and comes back to
+  `/api/auth/sso/callback/<id>`. `@better-auth/sso` has no public clients, so
+  `OIDC_ISSUER` needs `OIDC_CLIENT_SECRET` (preflight refuses it without); the
+  device client is not better-auth's and stays public. Names: the plugin names a
+  new account `name`, else `preferred_username`, else the local part, so nothing
+  in Ethos names one in `user.create.before`. `sso/migrate.ts` moves a pairing
+  kept in `oidc_settings` at boot (RFC 7592 to the new callback on `SERVER_URL`),
+  with its device client, and, with no `OIDC_ISSUER`, its `accounts` rows from
+  `oidc` to the new id; `oidc_settings` is dropped in a later release.
 - **A device app signs in at the provider, not here.** Home Assistant and the
   like run the device flow at the OIDC provider and send its access token as a
   bearer; Ethos serves no device endpoint of its own, and pairing registers the

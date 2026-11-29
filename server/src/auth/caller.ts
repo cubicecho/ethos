@@ -1,5 +1,6 @@
 import type { DB } from '@ethos/db';
 import { Credential } from '../core/context.ts';
+import { trustedProviders } from '../sso/providers.ts';
 import { API_KEY_HEADER, type Auth, apiKeyUserId, sessionUserId } from './better-auth.ts';
 import { looksLikeJwt, type ProviderTokens, userForSubject } from './provider-tokens.ts';
 
@@ -24,8 +25,8 @@ export interface CallerSources {
   auth: Auth;
   /** Where a provider access token's `sub` is looked up. */
   db: DB;
-  /** The OIDC provider's access-token verifier (auth-host.ts), or null with no provider: then no JWT is anyone. */
-  providerTokens: ProviderTokens | null;
+  /** The providers' access-token verifier (provider-tokens.ts). With no provider in effect, no JWT is anyone. */
+  providerTokens: ProviderTokens;
 }
 
 /**
@@ -34,8 +35,8 @@ export interface CallerSources {
  *
  * 1. `x-api-key`: another program, acting as the key's owner. A revoked or expired key is nobody even beside a live
  *    session or token, so the program hears UNAUTHENTICATED rather than acting as whoever else the headers name.
- * 2. `Authorization: Bearer <JWT>`: an access token the OIDC provider issued for this API, while there is a provider,
- *    mapped to the account that signed in through it with the token's `sub`. A session token has no dots, so a JWT
+ * 2. `Authorization: Bearer <JWT>`: an access token one of the OIDC providers in effect issued for this API, mapped
+ *    to the account that signed in through that provider with the token's `sub`. A session token has no dots, so a JWT
  *    never costs a session lookup.
  * 3. `Authorization: Bearer <session>`: a person, on a better-auth session.
  *
@@ -70,22 +71,23 @@ function bearerOf(headers: Headers): string | null {
 }
 
 /**
- * Reads the person a provider access token is for: verified, then mapped through the `accounts` row their browser
- * sign-in left, never by email.
+ * Reads the person a provider access token is for: verified against the provider its issuer names, then mapped
+ * through the `accounts` row their browser sign-in through that provider left, never by email.
  *
- * @param db - The database.
+ * @param db - The database, where the providers in effect and the accounts are.
  * @param token - The bearer.
- * @param tokens - The provider's verifier, or null with no provider.
+ * @param tokens - The verifier.
  * @returns The caller, or nobody.
  */
-async function readProviderToken(db: DB, token: string, tokens: ProviderTokens | null): Promise<Caller> {
-  if (tokens === null) {
+async function readProviderToken(db: DB, token: string, tokens: ProviderTokens): Promise<Caller> {
+  const providers = await trustedProviders(db);
+  if (providers.length === 0) {
     return ANONYMOUS;
   }
-  const verified = await tokens.verify(token);
+  const verified = await tokens.verify(token, providers);
   if (verified === null) {
     return ANONYMOUS;
   }
-  const userId = await userForSubject(db, verified.sub);
+  const userId = await userForSubject(db, verified.providerId, verified.sub);
   return userId === null ? ANONYMOUS : { userId, credential: Credential.ProviderToken };
 }

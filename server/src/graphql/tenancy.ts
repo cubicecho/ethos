@@ -27,8 +27,11 @@ export const ALL_TABLES = ['users', ...USER_OWNED_TABLES] as const;
 /** better-auth's tables: sessions, provider accounts, pending sign-in links and API keys' hashes. */
 export const AUTH_TABLES = ['sessions', 'accounts', 'verifications', 'apikeys'] as const;
 
-/** Tables only the server reads: the OIDC pairing holds a client secret and a registration token. */
-export const SERVER_TABLES = ['oidcSettings'] as const;
+/**
+ * Tables only the server reads: the OIDC providers and the old pairing hold client secrets and registration
+ * tokens, and the device clients registration tokens.
+ */
+export const SERVER_TABLES = ['oidcSettings', 'ssoProviders', 'ssoDeviceClients'] as const;
 
 /** Auth and server tables never cross the API: not readable, not filterable, not reachable as a relation. */
 export const exclude: NonNullable<BuildSchemaConfig['exclude']> = { tables: [...AUTH_TABLES, ...SERVER_TABLES] };
