@@ -1,3 +1,20 @@
+# [6.0.0](https://github.com/cubicecho/ethos/compare/v5.4.0...v6.0.0) (2026-11-29)
+
+* feat!: sign in through OIDC providers kept by the pairing plugin ([d4a8343](https://github.com/cubicecho/ethos/commit/d4a8343d63fe170305d733549ee8960d07204888))
+
+### Features
+
+* **db:** sso_providers and sso_device_clients tables for OIDC providers ([737964f](https://github.com/cubicecho/ethos/commit/737964f21532b2c04d4c37ea77b45e3a22d4e584))
+
+### BREAKING CHANGES
+
+* the environment provider's redirect URI moves from
+  <SERVER_URL>/api/auth/callback/oidc to <SERVER_URL>/api/auth/sso/callback/oidc,
+  which has to be registered at the provider; the server logs it at boot. And
+  OIDC_ISSUER now needs OIDC_CLIENT_SECRET: @better-auth/sso has no public
+  clients, so preflight refuses an issuer without one. The device client for
+  device apps stays public.
+
 # [5.4.0](https://github.com/cubicecho/ethos/compare/v5.3.0...v5.4.0) (2026-11-16)
 
 ### Features
