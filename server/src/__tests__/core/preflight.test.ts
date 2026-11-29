@@ -32,7 +32,12 @@ describe('preflight', () => {
   });
 
   it('passes a complete OIDC provider', () => {
-    const oidc = { OIDC_ISSUER: ISSUER, OIDC_CLIENT_ID: 'ethos', OIDC_CLIENT_AUTH: 'client_secret_post' };
+    const oidc = {
+      OIDC_ISSUER: ISSUER,
+      OIDC_CLIENT_ID: 'ethos',
+      OIDC_CLIENT_SECRET: 'shh',
+      OIDC_CLIENT_AUTH: 'client_secret_post',
+    };
     expect(runPreflight(oidc)).toEqual({ status: 0, stderr: '' });
   });
 
@@ -61,5 +66,11 @@ describe('preflight', () => {
     const { status, stderr } = runPreflight({ OIDC_ISSUER: ISSUER, OIDC_CLIENT_ID: 'ethos', OIDC_CLIENT_AUTH: 'jwt' });
     expect(status).toBe(1);
     expect(stderr).toContain('OIDC_CLIENT_AUTH must be one of');
+  });
+
+  it('refuses an issuer without a client secret, which sign-in through @better-auth/sso needs', () => {
+    const { status, stderr } = runPreflight({ OIDC_ISSUER: ISSUER, OIDC_CLIENT_ID: 'ethos' });
+    expect(status).toBe(1);
+    expect(stderr).toContain('OIDC_CLIENT_SECRET is required with OIDC_ISSUER');
   });
 });

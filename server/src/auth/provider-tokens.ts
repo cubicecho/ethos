@@ -1,13 +1,13 @@
 import type { DB } from '@ethos/db';
 import * as dbSchema from '@ethos/db/schema';
 import { and, eq } from 'drizzle-orm';
-import { createRemoteJWKSet, errors, type JWTPayload, jwtVerify } from 'jose';
-import { OIDC_PROVIDER_ID } from '../core/config.ts';
+import { createRemoteJWKSet, decodeJwt, errors, type JWTPayload, jwtVerify } from 'jose';
 import { AUTH_DEFAULTS } from '../core/defaults.ts';
 import { errorMessage } from '../core/errors.ts';
 import { MS_PER_SECOND } from '../core/wire.ts';
+import type { TrustedProvider } from '../sso/providers.ts';
 
-// Access tokens the OIDC provider issued for Ethos's API (RFC 9068), accepted as
+// Access tokens an OIDC provider issued for Ethos's API (RFC 9068), accepted as
 // a bearer in place of a session. A device app such as Home Assistant runs the
 // device flow (RFC 8628) at the provider, never in a browser here, and calls the
 // API with the token it got back. The token is a person signing in, as a session
@@ -15,6 +15,11 @@ import { MS_PER_SECOND } from '../core/wire.ts';
 // provider, and only through that account's `accounts` row. Never by email: an
 // address is something the provider's other clients can claim too, and a `sub`
 // is the one thing the provider vouches for.
+//
+// Several providers may be in effect. A token names its issuer (`iss`), which
+// picks the provider whose keys check it; the claim is only trusted once those
+// keys have. The providers are read per request (sso/providers.ts), so one
+// unpaired stops counting at once, and its keys are dropped with it.
 
 /**
  * The signature algorithms a provider token may use: asymmetric ones only. `none` would be no signature, and an HS*
@@ -59,25 +64,31 @@ interface Discovery {
 
 /** A provider token that verified. */
 export interface VerifiedProviderToken {
+  /** The provider that issued it. */
+  providerId: string;
   /** The provider's id for the person. */
   sub: string;
   /** When the token stops being good. */
   expiresAt: Date;
 }
 
-/** Verifies access tokens from one provider, for one audience. */
+/** Verifies access tokens from the providers in effect, for one audience. */
 export interface ProviderTokens {
-  /** The issuer tokens must come from. */
-  readonly issuer: string;
   /** The audience tokens must be issued for. */
   readonly audience: string;
   /**
-   * Checks a token's signature, issuer, audience, `typ` and lifetime.
+   * Checks a token's signature, issuer, audience, `typ` and lifetime against the provider its `iss` names.
    *
    * @param token - The bearer, as sent.
-   * @returns What it says, or null when it is not good for any reason.
+   * @param providers - The providers in effect now.
+   * @returns What it says, or null when it is not good for any reason, or names none of them.
    */
-  verify(token: string): Promise<VerifiedProviderToken | null>;
+  verify(token: string, providers: readonly TrustedProvider[]): Promise<VerifiedProviderToken | null>;
+}
+
+/** Checks tokens from one issuer. */
+interface IssuerTokens {
+  verify(token: string): Promise<Omit<VerifiedProviderToken, 'providerId'> | null>;
 }
 
 /**
@@ -92,15 +103,74 @@ export function looksLikeJwt(token: string): boolean {
 }
 
 /**
- * Builds the verifier for one provider. Its discovery document and keys are fetched on the first token and kept, and
- * the keys are fetched again when a token names one they do not have, which is how a key rotation reaches here. The
- * auth host builds a new verifier whenever the provider changes, so nothing from the last one is trusted.
+ * Builds the verifier for every provider. One issuer's discovery document and keys are fetched on its first token
+ * and kept, and the keys are fetched again when a token names one they do not have, which is how a key rotation
+ * reaches here. An issuer that is no longer a provider's is forgotten on the next token, keys and all.
  *
- * @param issuer - The provider in effect (sso/settings.ts `effectiveOidc`).
  * @param audience - Ethos's API audience (config.ts `oidcApiAudience`).
  * @returns The verifier.
  */
-export function createProviderTokens(issuer: string, audience: string): ProviderTokens {
+export function createProviderTokens(audience: string): ProviderTokens {
+  const byIssuer = new Map<string, IssuerTokens>();
+  return {
+    audience,
+    async verify(token, providers) {
+      const live = new Set(providers.map((provider) => sameIssuer(provider.issuer)));
+      for (const issuer of byIssuer.keys()) {
+        if (live.has(issuer) === false) {
+          byIssuer.delete(issuer);
+        }
+      }
+      const named = issuerOf(token);
+      const provider = named === null ? undefined : providers.find((one) => sameIssuer(one.issuer) === named);
+      if (provider === undefined) {
+        return null;
+      }
+      const key = sameIssuer(provider.issuer);
+      let tokens = byIssuer.get(key);
+      if (tokens === undefined) {
+        tokens = issuerTokens(provider.issuer, audience);
+        byIssuer.set(key, tokens);
+      }
+      const verified = await tokens.verify(token);
+      return verified === null ? null : { providerId: provider.providerId, ...verified };
+    },
+  };
+}
+
+/**
+ * Normalizes an issuer for comparing: a provider may write it with a trailing slash or without.
+ *
+ * @param issuer - The issuer.
+ * @returns It, without trailing slashes.
+ */
+function sameIssuer(issuer: string): string {
+  return issuer.replace(/\/+$/, '');
+}
+
+/**
+ * Reads the issuer a token claims, before anything has checked it. It only picks whose keys to check it with.
+ *
+ * @param token - The bearer.
+ * @returns Its `iss`, normalized, or null when it has none or is not a JWT.
+ */
+function issuerOf(token: string): string | null {
+  try {
+    const { iss } = decodeJwt(token);
+    return typeof iss === 'string' ? sameIssuer(iss) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Builds the verifier for one issuer.
+ *
+ * @param issuer - The provider's issuer, as stored.
+ * @param audience - Ethos's API audience.
+ * @returns The verifier.
+ */
+function issuerTokens(issuer: string, audience: string): IssuerTokens {
   let discovery: Promise<Discovery> | undefined;
   const discovered = (): Promise<Discovery> => {
     discovery ??= discover(issuer).catch((error: unknown) => {
@@ -112,8 +182,6 @@ export function createProviderTokens(issuer: string, audience: string): Provider
   };
 
   return {
-    issuer,
-    audience,
     async verify(token) {
       let found: Discovery;
       try {
@@ -192,7 +260,7 @@ async function discover(issuer: string): Promise<Discovery> {
  * @param payload - The verified claims.
  * @returns The subject and expiry, or null when either is missing.
  */
-function verified(payload: JWTPayload): VerifiedProviderToken | null {
+function verified(payload: JWTPayload): Omit<VerifiedProviderToken, 'providerId'> | null {
   if (typeof payload.sub !== 'string' || payload.sub === '' || typeof payload.exp !== 'number') {
     return null;
   }
@@ -200,19 +268,20 @@ function verified(payload: JWTPayload): VerifiedProviderToken | null {
 }
 
 /**
- * Finds the Ethos account a provider's `sub` signed in as: the one whose `accounts` row for the OIDC provider has it.
+ * Finds the Ethos account a provider's `sub` signed in as: the one whose `accounts` row for that provider has it.
  * A person who has never signed in to Ethos through the provider has none, and must once, in a browser, first.
  *
  * @param db - The database.
+ * @param providerId - The provider that issued the token.
  * @param sub - The provider's id for the person.
  * @returns The user's id, or null.
  */
-export async function userForSubject(db: DB, sub: string): Promise<string | null> {
+export async function userForSubject(db: DB, providerId: string, sub: string): Promise<string | null> {
   const [row] = await db
     .select({ userId: dbSchema.users.id })
     .from(dbSchema.accounts)
     .innerJoin(dbSchema.users, eq(dbSchema.users.id, dbSchema.accounts.userId))
-    .where(and(eq(dbSchema.accounts.providerId, OIDC_PROVIDER_ID), eq(dbSchema.accounts.accountId, sub)))
+    .where(and(eq(dbSchema.accounts.providerId, providerId), eq(dbSchema.accounts.accountId, sub)))
     .limit(1);
   return row?.userId ?? null;
 }

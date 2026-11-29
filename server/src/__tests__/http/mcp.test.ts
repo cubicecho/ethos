@@ -1,6 +1,5 @@
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fixedAuthHost } from '../../auth/auth-host.ts';
 import { API_KEY_HEADER } from '../../auth/better-auth.ts';
 import { ErrorCode } from '../../core/errors.ts';
 import { HttpStatus } from '../../core/wire.ts';
@@ -50,8 +49,8 @@ beforeAll(async () => {
   const { auth } = createTestAuth(db);
   aliceToken = await createSessionToken(auth, aliceId);
   aliceKey = (await createApiKeyFor(auth, aliceId)).key;
-  on = (await createApp({ db, authHost: fixedAuthHost(auth), mcp: true })).listen(0);
-  off = (await createApp({ db, authHost: fixedAuthHost(auth) })).listen(0);
+  on = (await createApp({ db, auth, mcp: true })).listen(0);
+  off = (await createApp({ db, auth })).listen(0);
   onUrl = await listening(on);
   offUrl = await listening(off);
 });

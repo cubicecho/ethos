@@ -1,28 +1,30 @@
 import { apiKey } from '@better-auth/api-key';
+import { oidcPairingPlugins } from '@cubicecho/better-auth-oidc-pairing';
 import type { DB } from '@ethos/db';
-import { accounts, apikeys, sessions, users, verifications } from '@ethos/db/schema';
+import { accounts, apikeys, sessions, ssoProviders, users, verifications } from '@ethos/db/schema';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { bearer, genericOAuth, magicLink, oneTimeToken } from 'better-auth/plugins';
-import {
-  appUrl,
-  authSecret,
-  OIDC_PROVIDER_ID,
-  type OidcConfig,
-  oidcConfig,
-  serverUrl,
-  smtpConfigured,
-} from '../core/config.ts';
+import { bearer, magicLink } from 'better-auth/plugins';
+import { appUrl, authSecret, OIDC_PROVIDER_ID, type OidcConfig, serverUrl, smtpConfigured } from '../core/config.ts';
 import { AUTH_DEFAULTS } from '../core/defaults.ts';
 import { SECONDS_PER_DAY, SECONDS_PER_MINUTE } from '../core/wire.ts';
-import { claimFirstAdmin } from './admin.ts';
+import { forgetDeviceClient, keepDeviceClient } from '../sso/device-client.ts';
+import { claimFirstAdmin, mayChangeSignIn, openSetupWindow } from './admin.ts';
 import { sendMagicLinkEmail } from './email.ts';
+
+// OIDC providers are @better-auth/sso rows, kept by
+// @cubicecho/better-auth-oidc-pairing: the environment's (OIDC_ISSUER), and any
+// paired from a setup URL. A pairing signs in at once, so the instance is built
+// once, at boot, and never rebuilt.
 
 /** better-auth's id for the magic-link plugin. */
 const MAGIC_LINK_PLUGIN_ID = 'magic-link';
 
 /** What every API key Ethos mints starts with, so a leaked one is recognisable as Ethos's. */
 export const API_KEY_PREFIX = 'ethos_';
+
+/** What Ethos asks each provider to call it. */
+const CLIENT_NAME = 'Ethos';
 
 /** The header another program sends its API key in. */
 export const API_KEY_HEADER = 'x-api-key';
@@ -44,8 +46,18 @@ export interface AuthOptions {
    * `sendMagicLinkEmail` when SMTP is configured, and no links at all otherwise.
    */
   sendMagicLink?: (link: MagicLink) => Promise<void>;
-  /** The OIDC provider to sign in with, or null for none. The default is `oidcConfig()`, the environment's. */
-  oidc?: OidcConfig | null;
+  /**
+   * The environment's OIDC provider (`oidcConfig()`), or null for none. The plugin writes it as the `oidc` row at
+   * the first request, and null deletes that row. Only the instance that serves requests passes it (index.ts);
+   * left out, the row is left alone, so an instance built for anything else (the one describing the GraphQL
+   * fields) cannot delete the real one's. Every instance on one database must agree on it.
+   */
+  pinned?: OidcConfig | null;
+  /**
+   * When the server started, which opens the setup window (auth/admin.ts). `index.ts` passes the time it captured
+   * at boot; a test passes one long ago to play an instance whose window has closed. Now, by default.
+   */
+  startedAt?: Date;
 }
 
 /**
@@ -55,7 +67,11 @@ export interface AuthOptions {
  * @param [options] - Test overrides.
  * @returns The auth instance.
  */
-export function createAuth(db: DB, { secret = authSecret(), sendMagicLink, oidc = oidcConfig() }: AuthOptions = {}) {
+export function createAuth(
+  db: DB,
+  { secret = authSecret(), sendMagicLink, pinned, startedAt = new Date() }: AuthOptions = {},
+) {
+  const setupWindow = openSetupWindow(startedAt);
   const smtpDelivery = smtpConfigured() ? sendMagicLinkEmail : undefined;
   const deliver = sendMagicLink ?? smtpDelivery;
   const magicLinkPlugins =
@@ -72,25 +88,33 @@ export function createAuth(db: DB, { secret = authSecret(), sendMagicLink, oidc 
           }),
         ];
 
-  return betterAuth({
+  const auth = betterAuth({
     // The rc drizzle instance is keyed by relations, so the adapter cannot discover tables itself.
     database: drizzleAdapter(db, {
       provider: 'pg',
-      schema: { user: users, session: sessions, account: accounts, verification: verifications, apikey: apikeys },
+      schema: {
+        user: users,
+        session: sessions,
+        account: accounts,
+        verification: verifications,
+        apikey: apikeys,
+        ssoProvider: ssoProviders,
+      },
     }),
     secret,
     // The OIDC callback is served here (http/sso.ts), which in development is not the app's origin.
     baseURL: serverUrl(),
-    // So a sign-in may finish on the app's pages when they are another origin.
+    // So a sign-in may finish on the app's pages when they are another origin. better-auth adds the
+    // pairing plugin's own (each paired provider's origins) to these.
     trustedOrigins: [new URL(appUrl()).origin],
     advanced: { database: { generateId: 'uuid' } },
     session: { expiresIn: AUTH_DEFAULTS.sessionTtlDays * SECONDS_PER_DAY },
     // Every way an account is made (a link, SECURE_LOCAL_NET, OIDC) goes through
     // better-auth's adapter, so this is the one place the first one becomes the admin.
+    // No `user.create.before` names an account: an OIDC sign-in's blank name is the
+    // pairing plugin's to fill in just after (`name`, else `preferred_username`, else
+    // the address's local part), and a sign-in by link is named in endpoints.ts.
     databaseHooks: { user: { create: { after: async (user) => claimFirstAdmin(db, user.id) } } },
-    // An address the operator's own provider vouches for signs in to the account
-    // that has it, even one Ethos never checked itself (made under SECURE_LOCAL_NET).
-    ...(oidc ? { account: { accountLinking: { requireLocalEmailVerified: false } } } : {}),
     // Where an OIDC callback goes when it cannot tell where the sign-in came from:
     // the login page, which says so, rather than better-auth's own error page.
     onAPIError: { errorURL: `${appUrl()}/login` },
@@ -105,66 +129,44 @@ export function createAuth(db: DB, { secret = authSecret(), sendMagicLink, oidc 
       }),
       // bearer: mutations return the raw token, and the client sends it back as `Authorization: Bearer`.
       bearer(),
-      // How an OIDC sign-in reaches the app: the callback mints one of these, and
-      // /auth/sso spends it over GraphQL. The session never rides in a URL or a cookie.
-      oneTimeToken({
-        expiresIn: AUTH_DEFAULTS.oneTimeTokenTtlMinutes,
-        storeToken: 'hashed',
-        disableClientRequest: true,
-        disableSetSessionCookie: true,
+      // OIDC providers: the environment's, and any paired from a setup URL in the app.
+      // A sign-in ends on /auth/sso with a one-time token, which the app spends over
+      // GraphQL (verifyOneTimeToken), so the session never rides in a URL or a cookie.
+      // An address a provider vouches for signs in to the account that has it, even
+      // one Ethos never checked itself (made under SECURE_LOCAL_NET): the plugin's
+      // default, since the providers are the operator's own.
+      ...oidcPairingPlugins({
+        clientName: CLIENT_NAME,
+        canPair: ({ userId }) => mayChangeSignIn(db, userId, setupWindow),
+        // Left out unless given: see `AuthOptions.pinned`.
+        ...(pinned === undefined ? {} : { pinned }),
+        // Heautou keeps it from the first registration, and looks under it for the
+        // protected-resource metadata (http/protected-resource.ts) to offer Ethos's API.
+        clientMetadata: { client_uri: serverUrl() },
+        // A public client for device apps, registered with the same setup token, and gone with the provider.
+        afterPair: (event) => keepDeviceClient(db, event),
+        afterUnpair: (event) => forgetDeviceClient(db, event),
+        // Absolute: the base URL is this server's, which in development is not the app's origin.
+        signedInURL: `${appUrl()}/auth/sso`,
+        errorURL: `${appUrl()}/login`,
+        settings: {
+          pinnedProviderId: OIDC_PROVIDER_ID,
+          handOffTokenTtlMinutes: AUTH_DEFAULTS.oneTimeTokenTtlMinutes,
+          providerTimeoutMs: AUTH_DEFAULTS.oidcPairingTimeoutMs,
+          providerName: AUTH_DEFAULTS.oidcName,
+          maxPairedProviders: AUTH_DEFAULTS.oidcMaxProviders,
+        },
       }),
-      ...(oidc ? [oidcPlugin(oidc)] : []),
       ...magicLinkPlugins,
     ],
   });
+  // The window travels with the instance whose `canPair` it decides, so what the login page is told
+  // about it (sso/resolvers.ts) can never be another window than the one pairing is checked against.
+  return Object.assign(auth, { setupWindow });
 }
 
-/** The better-auth instance `createAuth` builds. */
+/** The better-auth instance `createAuth` builds, plugins included, and its setup window. */
 export type Auth = ReturnType<typeof createAuth>;
-
-/**
- * The OIDC provider, through better-auth's generic OAuth plugin. Endpoints, keys and issuer come
- * from the discovery document, the id token is checked against them, and better-auth's own sign-in
- * and callback endpoints run the flow (state, PKCE, nonce).
- *
- * @param oidc - The provider.
- * @returns The plugin.
- */
-function oidcPlugin(oidc: OidcConfig) {
-  return genericOAuth({
-    config: [
-      {
-        providerId: OIDC_PROVIDER_ID,
-        name: oidc.name,
-        discoveryUrl: `${oidc.issuer}/.well-known/openid-configuration`,
-        requireIdTokenVerification: true,
-        clientId: oidc.clientId,
-        clientSecret: oidc.clientSecret,
-        tokenEndpointAuth: { method: oidc.clientSecret ? oidc.clientAuth : 'none' },
-        pkce: true,
-        scopes: ['openid', 'profile', 'email'],
-        // A provider may release only a username, or no name at all: fall back to the address's local part.
-        mapProfileToUser: (profile) => ({
-          name:
-            stringClaim(profile.name) ??
-            stringClaim(profile.preferred_username) ??
-            stringClaim(profile.email)?.split('@')[0] ??
-            '',
-        }),
-      },
-    ],
-  });
-}
-
-/**
- * Reads a claim that should be text.
- *
- * @param value - The claim as the provider sent it.
- * @returns The text, or undefined when it is missing, blank or not a string.
- */
-function stringClaim(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
-}
 
 /**
  * Whether this instance emails sign-in links.

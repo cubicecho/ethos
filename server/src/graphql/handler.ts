@@ -2,8 +2,9 @@ import type { DB } from '@ethos/db';
 import type { Request, Response } from 'express';
 import { type GraphQLSchema, NoSchemaIntrospectionCustomRule } from 'graphql';
 import { createYoga, type Plugin } from 'graphql-yoga';
-import type { AuthHost } from '../auth/auth-host.ts';
+import type { Auth } from '../auth/better-auth.ts';
 import { readCaller } from '../auth/caller.ts';
+import type { ProviderTokens } from '../auth/provider-tokens.ts';
 import type { RateLimiter } from '../auth/rate-limit.ts';
 import { isProduction } from '../core/config.ts';
 import { type Context, UNKNOWN_IP } from '../core/context.ts';
@@ -15,8 +16,10 @@ import { useOperationLimits } from './operation-limits.ts';
 /** What every request's context is built from. */
 export interface ContextDeps {
   db: DB;
-  /** Hands out the current auth instance. Pairing a provider rebuilds it while the server runs. */
-  authHost: AuthHost;
+  /** The auth instance, built once: a pairing is a row it reads per sign-in. */
+  auth: Auth;
+  /** What checks provider access tokens, kept across requests for the keys it fetched. */
+  providerTokens: ProviderTokens;
   limiter: RateLimiter;
 }
 
@@ -29,18 +32,16 @@ export type ContextFactory = (headers: Headers, ip?: string) => Promise<Context>
  * Loaders are built per call: their batching is only ever valid within one
  * request, and their cache must not outlive it.
  *
- * @param deps - The database, the auth host and the sign-in limiter every resolver is given.
+ * @param deps - The database, the auth instance, the token verifier and the sign-in limiter every resolver is given.
  * @returns The factory.
  */
-export function createContextFactory({ db, authHost, limiter }: ContextDeps): ContextFactory {
+export function createContextFactory({ db, auth, providerTokens, limiter }: ContextDeps): ContextFactory {
   return async (headers, ip = UNKNOWN_IP) => {
-    // Asked per request: pairing a provider swaps the instance, and its token verifier with it.
-    const auth = authHost.current();
-    const { userId, credential } = await readCaller({ auth, db, providerTokens: authHost.providerTokens() }, headers);
+    const { userId, credential } = await readCaller({ auth, db, providerTokens }, headers);
     return {
       db,
       auth,
-      authHost,
+      providerTokens,
       limiter,
       userId,
       credential,
@@ -92,7 +93,7 @@ export function createGraphQLHandler(schema: GraphQLSchema, contextFor: ContextF
     context: async ({ request, req, res }) => {
       // Express's view of the caller, which honours TRUST_PROXY.
       const context = await contextFor(request.headers, req?.ip);
-      const challenge = bearerChallenge(context);
+      const challenge = await bearerChallenge(context);
       // Node merges this with the headers Yoga writes.
       if (challenge !== null && res !== undefined && res.headersSent === false) {
         res.setHeader('WWW-Authenticate', challenge);

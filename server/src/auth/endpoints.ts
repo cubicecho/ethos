@@ -28,7 +28,8 @@ import { AuthFlow, throttle } from './throttle.ts';
 export const BETTER_AUTH_OPERATIONS = [
   'signInMagicLink',
   'magicLinkVerify',
-  'verifyOneTimeToken',
+  // The pairing plugin's: the last leg of an OIDC sign-in, served as `verifyOneTimeToken` (FIELD_NAMES).
+  'verifyOidcSignIn',
   'getSession',
   'listSessions',
   'signOut',
@@ -38,6 +39,9 @@ export const BETTER_AUTH_OPERATIONS = [
   'createApiKey',
   'deleteApiKey',
 ];
+
+/** Fields served under another name than their endpoint's, so the app's operations stay as they were. */
+const FIELD_NAMES: Readonly<Record<string, string>> = { verifyOidcSignIn: 'verifyOneTimeToken' };
 
 /** How an account made by a SECURE_LOCAL_NET sign-in is labelled in better-auth's hooks. */
 const LOCAL_NET_METHOD = 'secure-local-net';
@@ -169,15 +173,14 @@ const magicLinkVerify: OperationOptions<Context> = {
 
 /**
  * The last leg of an OIDC sign-in: the app's /auth/sso screen spends the
- * one-time token http/sso.ts put on its URL. Answers with the session's bearer
- * token and user rather than better-auth's whole session row.
+ * one-time token the pairing plugin put on its URL. Answers with the session's
+ * bearer token and user, as the plugin does.
  */
-const verifyOneTimeToken: OperationOptions<Context> = {
+const verifyOidcSignIn: OperationOptions<Context> = {
   result: () => SESSION_RESULT,
   around: async (call, next) => {
     throttle(call.context, AuthFlow.VerifyOneTimeToken);
-    const result = (await refusedAs(next, BAD_SSO_TOKEN)) as { session: { token: string }; user: { id: string } };
-    return { token: result.session.token, userId: result.user.id };
+    return refusedAs(next, BAD_SSO_TOKEN);
   },
 };
 
@@ -246,16 +249,17 @@ const deleteApiKey: OperationOptions<Context> = {
  */
 export function applyBetterAuthExtension(schema: GraphQLSchema, db: DB): GraphQLSchema {
   // Described from an instance that always has the magic-link plugin, so the
-  // fields do not depend on SMTP_URL, and no OIDC provider, whose discovery
-  // document describing would fetch. A request's own instance is what is called.
-  const describing = createAuth(db, { oidc: null, sendMagicLink: async () => {} });
+  // fields do not depend on SMTP_URL. It leaves `pinned` out, so it never
+  // touches the environment's provider row. A request's own instance is what is called.
+  const describing = createAuth(db, { sendMagicLink: async () => {} });
   const built = betterAuthGraphQL<Context>(describing, {
     include: BETTER_AUTH_OPERATIONS,
+    fieldName: (operation) => FIELD_NAMES[operation.name] ?? operation.name,
     auth: (context) => context.auth,
     headers: (context) => context.headers,
     // Neither a key nor a provider token has a session, and neither may reach the ones its user has or mint a key.
     before: ({ context }) => refuseUnlessSession(context),
-    operations: { signInMagicLink, magicLinkVerify, verifyOneTimeToken, signOut, createApiKey, deleteApiKey },
+    operations: { signInMagicLink, magicLinkVerify, verifyOidcSignIn, signOut, createApiKey, deleteApiKey },
   });
   return applyBetterAuthGraphQL(schema, built);
 }

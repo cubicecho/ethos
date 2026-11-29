@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 import { useAppForm } from '@/components/app-form';
 import { CenteredCardLayout } from '@/components/centered-card-layout';
-import { PairSsoForm } from '@/components/domain/sso/sso-settings';
+import { hasRoomForProvider, PairSsoForm, setupWindowEnd } from '@/components/domain/sso/sso-settings';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Code } from '@/components/ui/code';
@@ -15,9 +15,6 @@ import { setToken } from '@/lib/auth';
 import { describeError } from '@/lib/errors';
 import { AuthConfigDocument, SignInMagicLinkDocument, SsoSetupDocument } from '@/lib/graphql';
 
-/** What `?error=` says when the provider's button was followed after it was disconnected. */
-const SSO_OFF = 'sso_off';
-
 /** The login page's two faces, while a new instance can still set sign-in up from here. */
 const Mode = {
   SignIn: 'sign-in',
@@ -27,10 +24,10 @@ type Mode = (typeof Mode)[keyof typeof Mode];
 
 /**
  * Asks for an address, and either emails it a sign-in link or signs it straight in, when the instance
- * can do either; with no SMTP_URL and no SECURE_LOCAL_NET there is no address field at all. Where the
- * instance has an OIDC provider, its button comes first, and a sign-in there that failed comes back
- * here with `?error=`. A new instance, with no accounts and no provider, also offers to pair one,
- * so whoever installs it can set sign-in up before there is an admin to ask.
+ * can do either; with no SMTP_URL and no SECURE_LOCAL_NET there is no address field at all. Each OIDC
+ * provider the instance has gets a button, first, and a sign-in there that failed comes back here with
+ * `?error=`. A new instance, with no accounts, also offers to pair one for the first minutes after the
+ * server starts, so whoever installs it can set sign-in up before there is an admin to ask.
  */
 export default function LoginScreen() {
   const router = useRouter();
@@ -43,13 +40,16 @@ export default function LoginScreen() {
   const [signInMagicLink, { error }] = useMutation(SignInMagicLinkDocument);
 
   const config = configQuery.data?.authConfig;
-  const sso = config?.sso ?? null;
+  const providers = config?.ssoProviders ?? [];
   const isLocalNet = config?.secureLocalNet === true;
   // The address alone signs in, or it is where a link is mailed. With neither, the form is a dead end.
   const offersEmail = isLocalNet || config?.magicLink === true;
   // Only once the server has answered: a form that is merely still loading is not a broken instance.
-  const cannotSignIn = config !== undefined && !offersEmail && sso === null;
-  const offerSetup = setup?.canPair === true && setup.source === 'NONE';
+  const cannotSignIn = config !== undefined && !offersEmail && providers.length === 0;
+  // The window is only for an instance with no accounts: once there is one, the admin pairs from Settings.
+  const isNewInstance = setup !== undefined && setup.setupWindowEndsAt !== null;
+  const offerSetup = isNewInstance && setup.canPair && hasRoomForProvider(setup);
+  const isWindowClosed = isNewInstance && setup.canPair === false;
 
   const form = useAppForm({
     defaultValues: { email: '' },
@@ -148,6 +148,11 @@ export default function LoginScreen() {
                 Pair Ethos with an OpenID Connect provider, such as heautou, and its button joins the emailed link here.
                 Paste the setup URL its admin made for Ethos.
               </Text>
+              <Alert
+                variant="info"
+                title={`Open until ${setupWindowEnd(setup?.setupWindowEndsAt)}`}
+                description="A provider can be paired from this page only in the first minutes after the server starts. Restart the server to open it again, or pair from Settings once you have signed in."
+              />
               <PairSsoForm
                 onPaired={(name) => {
                   setPaired(name);
@@ -164,27 +169,30 @@ export default function LoginScreen() {
                   description="Sign in with it below. The first account to sign in runs this instance."
                 />
               ) : null}
-              {ssoError === SSO_OFF ? (
-                <Alert
-                  variant="warning"
-                  title="That sign-in button is gone"
-                  description={
-                    offersEmail
-                      ? 'This instance no longer signs in through a provider. Sign in with your email instead.'
-                      : 'This instance no longer signs in through a provider.'
-                  }
-                />
-              ) : ssoError ? (
+              {ssoError ? (
                 <Alert
                   variant="destructive"
-                  title={sso ? `Signing in with ${sso.name} didn't work` : "Signing in didn't work"}
-                  description={`The provider answered ${ssoError}. Try again, or ask whoever runs this instance.`}
+                  title="Signing in didn't work"
+                  description={`The sign-in came back with ${ssoError}. Try again, or ask whoever runs this instance.`}
                 />
               ) : null}
-              {sso ? (
+              {isWindowClosed ? (
+                <Alert
+                  variant="info"
+                  title="Setting sign-in up here has closed"
+                  description={`A provider could be paired from this page until ${setupWindowEnd(setup?.setupWindowEndsAt)}, in the first minutes after the server started. Restart the server to open it again, or sign in another way and pair from Settings.`}
+                />
+              ) : null}
+              {providers.length > 0 ? (
                 <>
-                  {/* A plain link, not the router's: the server sends the browser on to the provider. */}
-                  <Button content={`Sign in with ${sso.name}`} linkSlot={<a href={sso.signInUrl} />} />
+                  {providers.map((provider) => (
+                    // A plain link, not the router's: the server sends the browser on to the provider.
+                    <Button
+                      key={provider.providerId}
+                      content={`Sign in with ${provider.name}`}
+                      linkSlot={<a href={provider.signInUrl} />}
+                    />
+                  ))}
                   {offersEmail ? (
                     <Text className="text-center text-foreground/60 text-sm">or sign in by email</Text>
                   ) : null}

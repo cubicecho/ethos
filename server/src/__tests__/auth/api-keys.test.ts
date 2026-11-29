@@ -2,7 +2,6 @@ import type { Server } from 'node:http';
 import * as dbSchema from '@ethos/db/schema';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fixedAuthHost } from '../../auth/auth-host.ts';
 import { API_KEY_HEADER, API_KEY_PREFIX, type Auth } from '../../auth/better-auth.ts';
 import { ErrorCode } from '../../core/errors.ts';
 import { createApp } from '../../http/app.ts';
@@ -101,7 +100,7 @@ beforeAll(async () => {
   bobHabitId = (await createClient(db, bobId).expectOk(CREATE_HABIT, { values: { name: 'Run' } })).createHabit.id;
   aliceSession = await createSessionToken(auth, aliceId);
   bobSession = await createSessionToken(auth, bobId);
-  server = (await createApp({ db, authHost: fixedAuthHost(auth) })).listen(0);
+  server = (await createApp({ db, auth })).listen(0);
   await new Promise<void>((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${portOf(server)}`;
 });

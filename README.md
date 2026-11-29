@@ -116,17 +116,20 @@ domain.
 | `SMTP_FROM` | `ethos@<APP_URL host>` | The address those emails come from. |
 | `SECURE_LOCAL_NET` | `false` | Sign in with an address alone: no link, no mail. For a private network only. |
 | `MCP_ENABLED` | `false` | Serve the API's queries as read-only [MCP](https://modelcontextprotocol.io) tools at `/mcp`. |
-| `OIDC_ISSUER` | — | An OpenID Connect provider to sign in with. Set, it wins over a provider paired from the app. Needs `OIDC_CLIENT_ID`. |
+| `OIDC_ISSUER` | — | An OpenID Connect provider to sign in with, fixed beside any paired from the app. Needs `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. |
 | `OIDC_CLIENT_ID` | — | Ethos's client at that provider. |
-| `OIDC_CLIENT_SECRET` | — | The client's secret. Leave it unset for a public client. |
+| `OIDC_CLIENT_SECRET` | — | The client's secret. Required with `OIDC_ISSUER`: the client must be confidential. |
 | `OIDC_CLIENT_AUTH` | `client_secret_basic` | How the secret is sent: `client_secret_basic` or `client_secret_post`. |
 | `OIDC_NAME` | `SSO` | The provider's name on the login button. |
-| `SERVER_URL` | `APP_URL` in production | Where a browser reaches this server, for the OIDC sign-in's callback (`<SERVER_URL>/api/auth/callback/oidc`). |
+| `SERVER_URL` | `APP_URL` in production | Where a browser reaches this server, for the OIDC sign-in's callback (`<SERVER_URL>/api/auth/sso/callback/oidc` for `OIDC_ISSUER`'s provider). |
 | `OIDC_API_AUDIENCE` | `<SERVER_URL>/graphql` | Ethos's API identifier at the provider: the `aud` a provider access token must carry to be accepted as a bearer. |
-| `OIDC_DEVICE_CLIENT_ID` | — | The public client device apps (Home Assistant) use at the provider for the device flow. Ethos only tells them its name, in `authConfig.sso.deviceClientId`. Pairing registers one for you; set this to use another. |
+| `OIDC_DEVICE_CLIENT_ID` | — | The public client device apps (Home Assistant) use at `OIDC_ISSUER`'s provider for the device flow. Ethos only tells them its name, in `authConfig.ssoProviders[].deviceClientId`. Pairing registers one for each paired provider; with no `OIDC_ISSUER`, this overrides theirs. |
 
 Set one of `SMTP_URL`, `SECURE_LOCAL_NET` and a provider (`OIDC_ISSUER`, or one
-paired from the login page by pasting the provider's setup URL). With none, the
+paired by pasting the provider's setup URL). Up to five providers can be paired,
+from Settings by the admin, or from the login page of a new instance in the
+first 15 minutes after the server starts (restart it to pair from there again).
+Every provider can sign in as any address it vouches for. With none, the
 server starts, says so in its log, and nobody can sign in. A sign-in link works once, lasts 15
 minutes, and is never written to the log or returned by the API. Sessions last
 30 days and are rows in the database, so signing out ends one for good.
@@ -144,16 +147,16 @@ and calls `/graphql` or `/mcp` with the provider's access token as
 `Authorization: Bearer`. Ethos accepts it as the person, on every habit they
 have, when:
 
-- it is a JWT access token (`typ: at+jwt`, RFC 9068) from the provider in
-  effect, signed with a key in its JWKS by an asymmetric algorithm;
+- it is a JWT access token (`typ: at+jwt`, RFC 9068) from one of the providers
+  in effect, signed with a key in its JWKS by an asymmetric algorithm;
 - its `aud` includes `OIDC_API_AUDIENCE` (default `<SERVER_URL>/graphql`), so
   register that audience as an API (resource) at the provider; and
-- its `sub` is someone who has signed in to Ethos through the provider in a
+- its `sub` is someone who has signed in to Ethos through that provider in a
   browser at least once. Tokens are never matched to an account by email.
 
 Like an API key, such a token cannot make, list or revoke keys, or see
 sessions; those are for a person signed in to Ethos itself. A client finds the
-provider and the audience at `GET /.well-known/oauth-protected-resource` (RFC
+providers and the audience at `GET /.well-known/oauth-protected-resource` (RFC
 9728), and a refused bearer is answered with a `WWW-Authenticate` challenge
 pointing there. If a request carries an API key as well, the key decides.
 
@@ -163,9 +166,10 @@ flow, and registers its own address, under which heautou finds Ethos's API in
 the metadata above. Back in heautou, the pairing dialog offers **Device
 sign-in** and **Ethos's API** (`<SERVER_URL>/graphql`); leave both on and
 choose **Finish**. Ethos tells device apps about the client only once the
-provider has turned it on, checking at most once a minute. Disconnecting
-deletes both clients. With another provider, or with `OIDC_ISSUER`, register
-the device client and the API there by hand and set `OIDC_DEVICE_CLIENT_ID`.
+provider has turned it on, checking at most once a minute, and each provider's
+own client in `authConfig.ssoProviders[].deviceClientId`. Disconnecting deletes
+both clients. With another provider, or with `OIDC_ISSUER`, register the device
+client and the API there by hand and set `OIDC_DEVICE_CLIENT_ID`.
 
 ## Before you expose it
 

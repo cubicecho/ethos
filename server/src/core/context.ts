@@ -1,6 +1,6 @@
 import type { DB } from '@ethos/db';
-import type { AuthHost } from '../auth/auth-host.ts';
 import type { Auth } from '../auth/better-auth.ts';
+import type { ProviderTokens } from '../auth/provider-tokens.ts';
 import type { RateLimiter } from '../auth/rate-limit.ts';
 import type { Loaders } from '../graphql/loaders.ts';
 
@@ -9,7 +9,7 @@ export const UNKNOWN_IP = 'unknown';
 
 /**
  * What a request proved who it is with: a person's session, a key another program holds, or an
- * access token the OIDC provider issued a device app for Ethos's API (auth/provider-tokens.ts).
+ * access token an OIDC provider issued a device app for Ethos's API (auth/provider-tokens.ts).
  * Each acts as its user on every row, but signing in and out, sessions and keys are a session's alone.
  */
 export const Credential = {
@@ -26,10 +26,10 @@ export type Credential = (typeof Credential)[keyof typeof Credential];
  */
 export interface Context {
   db: DB;
-  /** The better-auth instance for this request; the auth resolvers call `auth.api.*`. */
+  /** The better-auth instance, built once at boot; the auth resolvers call `auth.api.*`. */
   auth: Auth;
-  /** Where `auth` came from. Pairing a provider rebuilds it, so later requests get the new one. */
-  authHost: AuthHost;
+  /** What checks a provider access token sent as a bearer. */
+  providerTokens: ProviderTokens;
   userId: string | null;
   /** What `userId` was read from, or null when nobody is signed in. */
   credential: Credential | null;

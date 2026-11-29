@@ -263,7 +263,8 @@ export const AuthConfigDocument = graphql(`
     authConfig {
       secureLocalNet
       magicLink
-      sso {
+      ssoProviders {
+        providerId
         name
         signInUrl
       }
@@ -302,11 +303,16 @@ export const VerifyOneTimeTokenDocument = graphql(`
 // The setup has no id to normalize by, so a pairing refetches it and `AuthConfig` by name.
 export const SsoSetupFieldsFragment = graphql(`
   fragment SsoSetupFields on SsoSetup {
-    source
-    issuer
-    name
     canPair
-    redirectUri
+    maxProviders
+    setupWindowEndsAt
+    providers {
+      providerId
+      name
+      source
+      issuer
+      redirectUri
+    }
   }
 `);
 
@@ -327,8 +333,8 @@ export const PairSsoDocument = graphql(`
 `);
 
 export const UnpairSsoDocument = graphql(`
-  mutation UnpairSso {
-    unpairSso {
+  mutation UnpairSso($providerId: String!) {
+    unpairSso(providerId: $providerId) {
       ...SsoSetupFields
     }
   }
