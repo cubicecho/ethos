@@ -93,4 +93,6 @@ export const features: NonNullable<BuildSchemaConfig['features']> = {
   update: allowsGeneratedWrites,
   updateMany: allowsGeneratedWrites,
   delete: allowsGeneratedWrites,
+  // The guards read the root field's args, not a nested child's.
+  nestedWrites: false,
 };

@@ -1,30 +1,264 @@
 {
-  "version": "8",
+  "type": "base",
+  "version": "9",
   "dialect": "postgres",
   "id": "23330796-e0f3-4c7f-a8a2-e78a62b3e612",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "habit_entries"
+      ],
+      "writes": [
+        "s|tbl|public.habit_entries",
+        "n|tbl|public.habit_entries",
+        "e|tbl|public.habit_entries",
+        "n|rel|public.habit_entries",
+        "n|type|public.habit_entries",
+        "n|rel|public.habit_entries_pkey",
+        "n|rel|public.uq_habit_entries_day"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "habits"
+      ],
+      "writes": [
+        "s|tbl|public.habits",
+        "n|tbl|public.habits",
+        "e|tbl|public.habits",
+        "n|rel|public.habits",
+        "n|type|public.habits",
+        "n|rel|public.habits_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|tbl|public.users",
+        "n|tbl|public.users",
+        "e|tbl|public.users",
+        "n|rel|public.users",
+        "n|type|public.users",
+        "n|rel|public.users_pkey",
+        "n|rel|public.users_email_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "habit_entries",
+        "idx_habit_entries_user_id"
+      ],
+      "writes": [
+        "s|idx|public.idx_habit_entries_user_id",
+        "n|idx|public.idx_habit_entries_user_id",
+        "e|idx|public.idx_habit_entries_user_id",
+        "n|rel|public.idx_habit_entries_user_id"
+      ],
+      "reads": [
+        "n|tbl|public.habit_entries",
+        "n|sch|public",
+        "n|col|public.habit_entries.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "habit_entries",
+        "idx_habit_entries_habit_id"
+      ],
+      "writes": [
+        "s|idx|public.idx_habit_entries_habit_id",
+        "n|idx|public.idx_habit_entries_habit_id",
+        "e|idx|public.idx_habit_entries_habit_id",
+        "n|rel|public.idx_habit_entries_habit_id"
+      ],
+      "reads": [
+        "n|tbl|public.habit_entries",
+        "n|sch|public",
+        "n|col|public.habit_entries.habit_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "habit_entries",
+        "idx_habit_entries_day"
+      ],
+      "writes": [
+        "s|idx|public.idx_habit_entries_day",
+        "n|idx|public.idx_habit_entries_day",
+        "e|idx|public.idx_habit_entries_day",
+        "n|rel|public.idx_habit_entries_day"
+      ],
+      "reads": [
+        "n|tbl|public.habit_entries",
+        "n|sch|public",
+        "n|col|public.habit_entries.day"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "habits",
+        "idx_habits_user_id"
+      ],
+      "writes": [
+        "s|idx|public.idx_habits_user_id",
+        "n|idx|public.idx_habits_user_id",
+        "e|idx|public.idx_habits_user_id",
+        "n|rel|public.idx_habits_user_id"
+      ],
+      "reads": [
+        "n|tbl|public.habits",
+        "n|sch|public",
+        "n|col|public.habits.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "habits",
+        "idx_habits_archived_at"
+      ],
+      "writes": [
+        "s|idx|public.idx_habits_archived_at",
+        "n|idx|public.idx_habits_archived_at",
+        "e|idx|public.idx_habits_archived_at",
+        "n|rel|public.idx_habits_archived_at"
+      ],
+      "reads": [
+        "n|tbl|public.habits",
+        "n|sch|public",
+        "n|col|public.habits.archived_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "habit_entries"
+      ],
+      "writes": [
+        "s|fk|public.habit_entries.habit_entries_user_id_users_id_fkey",
+        "n|fk|public.habit_entries.habit_entries_user_id_users_id_fkey",
+        "e|fk|public.habit_entries.habit_entries_user_id_users_id_fkey",
+        "n|con|public.habit_entries.habit_entries_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.habit_entries",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.habit_entries.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "habit_entries"
+      ],
+      "writes": [
+        "s|fk|public.habit_entries.habit_entries_habit_id_habits_id_fkey",
+        "n|fk|public.habit_entries.habit_entries_habit_id_habits_id_fkey",
+        "e|fk|public.habit_entries.habit_entries_habit_id_habits_id_fkey",
+        "n|con|public.habit_entries.habit_entries_habit_id_habits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.habit_entries",
+        "n|sch|public",
+        "n|tbl|public.habits",
+        "n|sch|public",
+        "n|col|public.habit_entries.habit_id",
+        "n|col|public.habits.id",
+        "e|uniqueness|public.habits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "habits"
+      ],
+      "writes": [
+        "s|fk|public.habits.habits_user_id_users_id_fkey",
+        "n|fk|public.habits.habits_user_id_users_id_fkey",
+        "e|fk|public.habits.habits_user_id_users_id_fkey",
+        "n|con|public.habits.habits_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.habits",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.habits.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
   "ddl": [
     {
-      "isRlsEnabled": false,
+      "schema": "public",
       "name": "habit_entries",
-      "entityType": "tables",
-      "schema": "public"
+      "isRlsEnabled": false,
+      "entityType": "tables"
     },
     {
-      "isRlsEnabled": false,
+      "schema": "public",
       "name": "habits",
-      "entityType": "tables",
-      "schema": "public"
-    },
-    {
       "isRlsEnabled": false,
-      "name": "users",
-      "entityType": "tables",
-      "schema": "public"
+      "entityType": "tables"
     },
     {
+      "schema": "public",
+      "name": "users",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -32,25 +266,12 @@
       "default": "gen_random_uuid()",
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "columns"
     },
     {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
+      "schema": "public",
+      "table": "habit_entries",
       "name": "user_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habit_entries"
-    },
-    {
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -58,12 +279,25 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "habit_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "habit_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "day",
       "type": "date",
       "typeSchema": null,
       "notNull": true,
@@ -71,12 +305,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "day",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "status",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -84,12 +318,12 @@
       "default": "'done'",
       "generated": null,
       "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "note",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -97,25 +331,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "note",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "columns"
     },
     {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
+      "schema": "public",
+      "table": "habit_entries",
       "name": "created_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habit_entries"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -123,12 +344,25 @@
       "default": "now()",
       "generated": null,
       "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "habits",
+      "name": "id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -136,12 +370,12 @@
       "default": "gen_random_uuid()",
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "user_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -149,12 +383,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "user_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "name",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -162,12 +396,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "name",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "notes",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -175,12 +409,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "notes",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "color",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -188,12 +422,12 @@
       "default": "'#71717a'",
       "generated": null,
       "identity": null,
-      "name": "color",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "period",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -201,12 +435,12 @@
       "default": "'day'",
       "generated": null,
       "identity": null,
-      "name": "period",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "target_count",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -214,12 +448,12 @@
       "default": "1",
       "generated": null,
       "identity": null,
-      "name": "target_count",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "position",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -227,12 +461,12 @@
       "default": "0",
       "generated": null,
       "identity": null,
-      "name": "position",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "archived_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": false,
@@ -240,25 +474,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "archived_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
+      "schema": "public",
+      "table": "habits",
       "name": "created_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -266,12 +487,25 @@
       "default": "now()",
       "generated": null,
       "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -279,12 +513,12 @@
       "default": "gen_random_uuid()",
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "email",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -292,12 +526,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "email",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "name",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -305,25 +539,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "name",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
+      "entityType": "columns"
     },
     {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
+      "schema": "public",
+      "table": "users",
       "name": "created_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -331,12 +552,25 @@
       "default": "now()",
       "generated": null,
       "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "idx_habit_entries_user_id",
       "nameExplicit": true,
       "columns": [
         {
@@ -352,12 +586,12 @@
       "with": "",
       "method": "btree",
       "concurrently": false,
-      "name": "idx_habit_entries_user_id",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "indexes"
     },
     {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "idx_habit_entries_habit_id",
       "nameExplicit": true,
       "columns": [
         {
@@ -373,12 +607,12 @@
       "with": "",
       "method": "btree",
       "concurrently": false,
-      "name": "idx_habit_entries_habit_id",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "indexes"
     },
     {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "idx_habit_entries_day",
       "nameExplicit": true,
       "columns": [
         {
@@ -394,12 +628,12 @@
       "with": "",
       "method": "btree",
       "concurrently": false,
-      "name": "idx_habit_entries_day",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "indexes"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "idx_habits_user_id",
       "nameExplicit": true,
       "columns": [
         {
@@ -415,12 +649,12 @@
       "with": "",
       "method": "btree",
       "concurrently": false,
-      "name": "idx_habits_user_id",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "indexes"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "idx_habits_archived_at",
       "nameExplicit": true,
       "columns": [
         {
@@ -436,12 +670,12 @@
       "with": "",
       "method": "btree",
       "concurrently": false,
-      "name": "idx_habits_archived_at",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "indexes"
     },
     {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "habit_entries_user_id_users_id_fkey",
       "nameExplicit": false,
       "columns": [
         "user_id"
@@ -453,12 +687,12 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "name": "habit_entries_user_id_users_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "fks"
     },
     {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "habit_entries_habit_id_habits_id_fkey",
       "nameExplicit": false,
       "columns": [
         "habit_id"
@@ -470,12 +704,12 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "name": "habit_entries_habit_id_habits_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "fks"
     },
     {
+      "schema": "public",
+      "table": "habits",
+      "name": "habits_user_id_users_id_fkey",
       "nameExplicit": false,
       "columns": [
         "user_id"
@@ -487,85 +721,81 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "name": "habits_user_id_users_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "habits"
+      "entityType": "fks"
     },
     {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "habit_entries_pkey",
       "schema": "public",
       "table": "habit_entries",
-      "entityType": "pks"
-    },
-    {
+      "name": "habit_entries_pkey",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "habits_pkey",
+      "entityType": "pks"
+    },
+    {
       "schema": "public",
       "table": "habits",
-      "entityType": "pks"
-    },
-    {
+      "name": "habits_pkey",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "users_pkey",
-      "schema": "public",
-      "table": "users",
       "entityType": "pks"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "users_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "habit_entries",
+      "name": "uq_habit_entries_day",
       "nameExplicit": true,
       "columns": [
         "habit_id",
         "day"
       ],
       "nullsNotDistinct": false,
-      "name": "uq_habit_entries_day",
-      "entityType": "uniques",
-      "schema": "public",
-      "table": "habit_entries"
+      "entityType": "uniques"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "users_email_key",
       "nameExplicit": false,
       "columns": [
         "email"
       ],
       "nullsNotDistinct": false,
-      "name": "users_email_key",
-      "schema": "public",
-      "table": "users",
       "entityType": "uniques"
     },
     {
-      "value": "\"period\" <> 'day' or \"target_count\" = 1",
+      "schema": "public",
+      "table": "habits",
       "name": "ck_habits_daily_target",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "habits"
+      "value": "\"period\" <> 'day' or \"target_count\" = 1",
+      "entityType": "checks"
     },
     {
-      "value": "\"target_count\" > 0",
+      "schema": "public",
+      "table": "habits",
       "name": "ck_habits_target_positive",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "habits"
+      "value": "\"target_count\" > 0",
+      "entityType": "checks"
     },
     {
-      "value": "\"period\" in ('day', 'week', 'month')",
-      "name": "ck_habits_period",
-      "entityType": "checks",
       "schema": "public",
-      "table": "habits"
+      "table": "habits",
+      "name": "ck_habits_period",
+      "value": "\"period\" in ('day', 'week', 'month')",
+      "entityType": "checks"
     }
-  ],
-  "renames": []
+  ]
 }

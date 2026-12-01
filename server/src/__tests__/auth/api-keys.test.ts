@@ -27,7 +27,7 @@ const HABITS = '{ habits { id name } }';
 const CREATE_KEY = 'mutation ($name: String) { createApiKey(name: $name) { id key start name } }';
 const LIST_KEYS = '{ apiKeys { id name start lastRequest expiresAt } }';
 const DELETE_KEY = 'mutation ($id: String!) { deleteApiKey(keyId: $id) { success } }';
-const MARK = 'mutation ($id: ID!, $day: String!) { markHabit(habitId: $id, day: $day) { id } }';
+const MARK = 'mutation ($id: ID!, $day: Date!) { markHabit(habitId: $id, day: $day) { id } }';
 
 // Derived from the real clock: `markHabit` refuses a day that has not happened yet.
 const today = new Date().toISOString().slice(0, 10);
