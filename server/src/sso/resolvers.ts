@@ -5,19 +5,21 @@ import {
   ProviderSource,
   type ProviderSummary,
 } from '@cubicecho/better-auth-oidc-pairing';
+import { throttle } from '@cubicecho/server-kit/auth';
+import { ErrorCode } from '@cubicecho/server-kit/graphql';
 import { isAPIError } from 'better-auth/api';
 import { assertObjectType, extendSchema, GraphQLError, type GraphQLSchema, parse } from 'graphql';
 import { hasUsers } from '../auth/admin.ts';
+import { AuthFlow } from '../auth/flows.ts';
 import { oidcRedirectUri } from '../core/config.ts';
 import type { Context } from '../core/context.ts';
-import { AUTH_DEFAULTS } from '../core/defaults.ts';
-import { ErrorCode } from '../core/errors.ts';
+import { SIGN_IN_DEFAULTS } from '../core/defaults.ts';
 
 // Pairing the instance with OIDC providers from the app: paste the setup URL a
 // provider gave you, and its button appears on the login page at once. The work
 // is @cubicecho/better-auth-oidc-pairing's, through `auth.api`; this is the app's
 // GraphQL over it. Several providers may be paired, up to
-// `AUTH_DEFAULTS.oidcMaxProviders`, beside the one the environment names
+// `SIGN_IN_DEFAULTS.oidcMaxProviders`, beside the one the environment names
 // (OIDC_ISSUER), which is listed as ENV and cannot be unpaired from here.
 //
 // Who may pair is `mayChangeSignIn` (auth/admin.ts), which the plugin asks: the
@@ -170,7 +172,7 @@ async function ssoSetup(ctx: Context) {
       redirectUri: oidcRedirectUri(provider.providerId),
     })),
     canPair,
-    maxProviders: AUTH_DEFAULTS.oidcMaxProviders,
+    maxProviders: SIGN_IN_DEFAULTS.oidcMaxProviders,
     setupWindowEndsAt: (await hasUsers(ctx.db)) ? null : ctx.auth.setupWindow.endsAt,
   };
 }
@@ -219,6 +221,8 @@ export function applySsoExtension(schema: GraphQLSchema): GraphQLSchema {
   queries.ssoSetup.resolve = (_parent: unknown, _args: unknown, context: Context) => ssoSetup(context);
 
   mutations.pairSso.resolve = async (_parent: unknown, args: { setupUrl: string }, context: Context) => {
+    // Each try calls out to an address the caller chose, and may be signed out.
+    throttle(context, AuthFlow.PairSso);
     try {
       // The redirect URI it registers is on better-auth's base URL, SERVER_URL.
       await context.auth.api.pairOidcProvider({

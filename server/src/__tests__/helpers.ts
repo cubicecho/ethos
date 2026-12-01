@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { createRateLimiter, type MagicLink, type RateLimiter } from '@cubicecho/server-kit/auth';
 import { PGlite } from '@electric-sql/pglite';
 import { relations } from '@ethos/db/relations';
 import * as dbSchema from '@ethos/db/schema';
@@ -6,9 +7,8 @@ import { getTableName, is, sql, Table } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { type ExecutionResult, type GraphQLSchema, graphql } from 'graphql';
 import { inject } from 'vitest';
-import { type Auth, createAuth, type MagicLink } from '../auth/better-auth.ts';
+import { type Auth, createAuth } from '../auth/better-auth.ts';
 import { createProviderTokens, type ProviderTokens } from '../auth/provider-tokens.ts';
-import { createRateLimiter, type RateLimiter } from '../auth/rate-limit.ts';
 import { type OidcConfig, oidcApiAudience } from '../core/config.ts';
 import { type Context, Credential } from '../core/context.ts';
 import { createSchema } from '../graphql/build-schema.ts';

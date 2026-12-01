@@ -1,5 +1,5 @@
+import { badInput } from '@cubicecho/server-kit/graphql';
 import { Period } from '@ethos/db/schema';
-import { badInput } from '../core/errors.ts';
 
 // Where the period boundaries are drawn, as pure functions over `YYYY-MM-DD`.
 //

@@ -1,3 +1,5 @@
+import type { RateLimiter } from '@cubicecho/server-kit/auth';
+import { graphqlLogger, REQUEST_ID, useOperationLimits } from '@cubicecho/server-kit/graphql';
 import type { DB } from '@ethos/db';
 import type { Request, Response } from 'express';
 import { type GraphQLSchema, NoSchemaIntrospectionCustomRule } from 'graphql';
@@ -5,13 +7,11 @@ import { createYoga, type Plugin } from 'graphql-yoga';
 import type { Auth } from '../auth/better-auth.ts';
 import { readCaller } from '../auth/caller.ts';
 import type { ProviderTokens } from '../auth/provider-tokens.ts';
-import type { RateLimiter } from '../auth/rate-limit.ts';
 import { isProduction } from '../core/config.ts';
 import { type Context, UNKNOWN_IP } from '../core/context.ts';
+import { OPERATION_LIMIT_OVERRIDES } from '../core/defaults.ts';
 import { bearerChallenge } from '../http/protected-resource.ts';
 import { createLoaders } from './loaders.ts';
-import { graphqlLogger } from './logger.ts';
-import { useOperationLimits } from './operation-limits.ts';
 
 /** What every request's context is built from. */
 export interface ContextDeps {
@@ -89,7 +89,8 @@ export function createGraphQLHandler(schema: GraphQLSchema, contextFor: ContextF
     graphiql: isProduction() === false,
     // Masked errors are logged here with their real cause.
     logging: graphqlLogger,
-    plugins: [useOperationLimits(), ...(isProduction() ? [useNoIntrospection()] : [])],
+    requestId: REQUEST_ID,
+    plugins: [useOperationLimits(OPERATION_LIMIT_OVERRIDES), ...(isProduction() ? [useNoIntrospection()] : [])],
     context: async ({ request, req, res }) => {
       // Express's view of the caller, which honours TRUST_PROXY.
       const context = await contextFor(request.headers, req?.ip);

@@ -1,10 +1,10 @@
+import { errorMessage } from '@cubicecho/server-kit/graphql';
 import type { DB } from '@ethos/db';
 import * as dbSchema from '@ethos/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { createRemoteJWKSet, decodeJwt, errors, type JWTPayload, jwtVerify } from 'jose';
-import { AUTH_DEFAULTS } from '../core/defaults.ts';
-import { errorMessage } from '../core/errors.ts';
-import { MS_PER_SECOND } from '../core/wire.ts';
+import { MS_PER_SECOND } from '../core/consts.ts';
+import { SIGN_IN_DEFAULTS } from '../core/defaults.ts';
 import type { TrustedProvider } from '../sso/providers.ts';
 
 // Access tokens an OIDC provider issued for Ethos's API (RFC 9068), accepted as
@@ -199,7 +199,7 @@ function issuerTokens(issuer: string, audience: string): IssuerTokens {
           audience,
           typ: ACCESS_TOKEN_TYP,
           algorithms: found.algorithms,
-          clockTolerance: AUTH_DEFAULTS.providerTokenClockToleranceSeconds,
+          clockTolerance: SIGN_IN_DEFAULTS.providerTokenClockToleranceSeconds,
           requiredClaims: REQUIRED_CLAIMS,
         });
         return verified(payload);
@@ -224,7 +224,7 @@ function issuerTokens(issuer: string, audience: string): IssuerTokens {
  * @throws When the document cannot be read, names another issuer, or names no keys.
  */
 async function discover(issuer: string): Promise<Discovery> {
-  const timeout = AUTH_DEFAULTS.providerTokenFetchTimeoutMs;
+  const timeout = SIGN_IN_DEFAULTS.providerTokenFetchTimeoutMs;
   const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
     headers: { accept: 'application/json' },
     signal: AbortSignal.timeout(timeout),

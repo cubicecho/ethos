@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.11",
-    "@electric-sql/pglite": "^0.3.15",
+    "@electric-sql/pglite": "^0.5.17",
     "@graphql-codegen/cli": "^6.1.1",
     "@graphql-codegen/client-preset": "^5.2.2",
     "@graphql-codegen/schema-ast": "^5.0.0",
@@ -63,7 +63,7 @@
     "jsdom": "^30.0.1",
     "patch-package": "^8.0.1",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.0"
   },
   "allowScripts": {
     "esbuild@0.25.12": true,

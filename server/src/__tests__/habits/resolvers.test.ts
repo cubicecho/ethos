@@ -1,8 +1,8 @@
+import { ErrorCode } from '@cubicecho/server-kit/graphql';
 import * as dbSchema from '@ethos/db/schema';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { HABIT_DEFAULTS } from '../../core/defaults.ts';
-import { ErrorCode } from '../../core/errors.ts';
 import { addDays, periodBefore } from '../../habits/periods.ts';
 import {
   closeTestDb,

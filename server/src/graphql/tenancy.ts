@@ -1,6 +1,6 @@
+import { requireAuth } from '@cubicecho/server-kit/graphql';
 import type { BuildSchemaConfig, RowScope } from '@vantreeseba/drizzle-graphql';
 import { eq } from 'drizzle-orm';
-import { requireAuth } from '../auth/resolvers.ts';
 import type { Context } from '../core/context.ts';
 
 // Multi-tenancy, expressed as drizzle-graphql configuration rather than as

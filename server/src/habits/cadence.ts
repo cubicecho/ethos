@@ -1,8 +1,8 @@
+import { badInput } from '@cubicecho/server-kit/graphql';
 import * as dbSchema from '@ethos/db/schema';
 import { Period } from '@ethos/db/schema';
 import { eq } from 'drizzle-orm';
 import { HABIT_DEFAULTS } from '../core/defaults.ts';
-import { badInput } from '../core/errors.ts';
 import { periodLength } from './periods.ts';
 
 // A period cannot ask for more days than it has.

@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { ErrorCode } from '@cubicecho/server-kit/graphql';
 import * as dbSchema from '@ethos/db/schema';
 import { eq } from 'drizzle-orm';
 import express from 'express';
@@ -8,7 +9,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { API_KEY_HEADER, type Auth } from '../../auth/better-auth.ts';
 import { ACCESS_TOKEN_TYP } from '../../auth/provider-tokens.ts';
 import { OIDC_PROVIDER_ID, type OidcConfig, oidcApiAudience, serverUrl } from '../../core/config.ts';
-import { ErrorCode } from '../../core/errors.ts';
 import { createApp } from '../../http/app.ts';
 import { PROTECTED_RESOURCE_PATH } from '../../http/protected-resource.ts';
 import {

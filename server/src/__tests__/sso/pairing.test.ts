@@ -1,16 +1,17 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { PairingFailure } from '@cubicecho/better-auth-oidc-pairing';
+import { createRateLimiter } from '@cubicecho/server-kit/auth';
+import { ErrorCode } from '@cubicecho/server-kit/graphql';
+import { HttpStatus } from '@cubicecho/server-kit/http';
 import * as dbSchema from '@ethos/db/schema';
 import { eq } from 'drizzle-orm';
 import express from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAdmin, isSetupWindowOpen, mayChangeSignIn, openSetupWindow } from '../../auth/admin.ts';
 import type { Auth } from '../../auth/better-auth.ts';
-import { createRateLimiter } from '../../auth/rate-limit.ts';
-import { AUTH_DEFAULTS } from '../../core/defaults.ts';
-import { ErrorCode } from '../../core/errors.ts';
-import { HttpStatus, MS_PER_MINUTE } from '../../core/wire.ts';
+import { MS_PER_MINUTE } from '../../core/consts.ts';
+import { SIGN_IN_DEFAULTS } from '../../core/defaults.ts';
 import { createApp } from '../../http/app.ts';
 import { SSO_CALLBACK_PATH, ssoSignInPath } from '../../http/sso.ts';
 import { DEVICE_CODE_GRANT, forgetDeviceClientCheck } from '../../sso/device-client.ts';
@@ -161,7 +162,7 @@ async function deviceClients(): Promise<Record<string, string | null>> {
  * @returns The instance.
  */
 function lateAuth(): Auth {
-  const startedAt = new Date(Date.now() - (AUTH_DEFAULTS.ssoSetupWindowMinutes + 1) * MS_PER_MINUTE);
+  const startedAt = new Date(Date.now() - (SIGN_IN_DEFAULTS.ssoSetupWindowMinutes + 1) * MS_PER_MINUTE);
   return createTestAuth(db, { startedAt }).auth;
 }
 
@@ -192,7 +193,7 @@ describe('pairSso', () => {
     expect((await (await client()).expectOk(SETUP)).ssoSetup).toMatchObject({
       providers: [],
       canPair: true,
-      maxProviders: AUTH_DEFAULTS.oidcMaxProviders,
+      maxProviders: SIGN_IN_DEFAULTS.oidcMaxProviders,
     });
 
     const data = await (await client()).expectOk(PAIR, { url: provider.setupUrl() });
@@ -312,9 +313,9 @@ describe('pairSso', () => {
     }
   });
 
-  it(`refuses a provider past the limit of ${AUTH_DEFAULTS.oidcMaxProviders}`, async () => {
+  it(`refuses a provider past the limit of ${SIGN_IN_DEFAULTS.oidcMaxProviders}`, async () => {
     const others = await Promise.all(
-      Array.from({ length: AUTH_DEFAULTS.oidcMaxProviders - 1 }, () => startFakeProvider()),
+      Array.from({ length: SIGN_IN_DEFAULTS.oidcMaxProviders - 1 }, () => startFakeProvider()),
     );
     try {
       for (const [index, each] of [provider, ...others].entries()) {
@@ -325,7 +326,7 @@ describe('pairSso', () => {
         code: ErrorCode.Conflict,
         reason: 'TOO_MANY_PROVIDERS',
       });
-      expect(await providers()).toHaveLength(AUTH_DEFAULTS.oidcMaxProviders);
+      expect(await providers()).toHaveLength(SIGN_IN_DEFAULTS.oidcMaxProviders);
     } finally {
       await Promise.all(others.map((each) => each.close()));
     }
@@ -465,7 +466,7 @@ describe('who may pair', () => {
   it('opens the window for the configured minutes from the start', async () => {
     const startedAt = new Date('2026-01-01T00:00:00Z');
     const window = openSetupWindow(startedAt);
-    const minutes = AUTH_DEFAULTS.ssoSetupWindowMinutes;
+    const minutes = SIGN_IN_DEFAULTS.ssoSetupWindowMinutes;
     expect(window.endsAt.getTime() - startedAt.getTime()).toBe(minutes * MS_PER_MINUTE);
     expect(isSetupWindowOpen(window, new Date(window.endsAt.getTime() - 1))).toBe(true);
     expect(isSetupWindowOpen(window, window.endsAt)).toBe(false);

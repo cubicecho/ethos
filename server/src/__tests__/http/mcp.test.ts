@@ -1,8 +1,9 @@
 import type { Server } from 'node:http';
+import { ErrorCode } from '@cubicecho/server-kit/graphql';
+import { HttpStatus } from '@cubicecho/server-kit/http';
+import { checkMcpBudget } from '@cubicecho/server-kit/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API_KEY_HEADER } from '../../auth/better-auth.ts';
-import { ErrorCode } from '../../core/errors.ts';
-import { HttpStatus } from '../../core/wire.ts';
 import { MCP_NAME } from '../../graphql/mcp.ts';
 import { createApp } from '../../http/app.ts';
 import {
@@ -78,6 +79,8 @@ const toolNames = async (): Promise<string[]> =>
   (await call('tools/list', {})).result.tools.map((tool: { name: string }) => tool.name);
 
 describe('/mcp', () => {
+  checkMcpBudget(async () => (await call('tools/list', {})).result.tools);
+
   it('is a 404 of its own, not the web client, when switched off', async () => {
     const response = await rpc(offUrl, 'tools/list', {});
     expect(response.status).toBe(HttpStatus.NotFound);
@@ -108,6 +111,7 @@ describe('/mcp', () => {
     const body = await call('tools/call', { name: 'habits', arguments: {} }, { authorization: `Bearer ${aliceToken}` });
     const text = JSON.stringify(body.result);
     expect(body.result.isError ?? false).toBe(false);
+    expect(text).toContain('effectiveTarget');
     expect(text).toContain('Read');
     expect(text).not.toContain('Run');
   });

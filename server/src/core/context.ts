@@ -1,7 +1,7 @@
+import type { RateLimiter } from '@cubicecho/server-kit/auth';
 import type { DB } from '@ethos/db';
 import type { Auth } from '../auth/better-auth.ts';
 import type { ProviderTokens } from '../auth/provider-tokens.ts';
-import type { RateLimiter } from '../auth/rate-limit.ts';
 import type { Loaders } from '../graphql/loaders.ts';
 
 /** What `Context.ip` holds when the socket reports no address. One shared budget, not none. */

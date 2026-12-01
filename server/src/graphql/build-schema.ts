@@ -1,8 +1,8 @@
+import { OPERATION_LIMIT_DEFAULTS } from '@cubicecho/server-kit/graphql';
 import { buildSchema, GraphQLDateTime } from '@vantreeseba/drizzle-graphql';
 import { applyApiKeysExtension } from '../auth/api-keys.ts';
 import { applyBetterAuthExtension } from '../auth/endpoints.ts';
 import { applyAuthExtension } from '../auth/resolvers.ts';
-import { OPERATION_LIMIT_DEFAULTS } from '../core/defaults.ts';
 import { applyHabitsExtension } from '../habits/resolvers.ts';
 import { applySsoExtension } from '../sso/resolvers.ts';
 import { contextValues, exclude, features, scope } from './tenancy.ts';
@@ -65,7 +65,7 @@ export function createSchema(db: AnyDb) {
       defaultLimit: OPERATION_LIMIT_DEFAULTS.defaultPageSize,
       maxLimit: OPERATION_LIMIT_DEFAULTS.maxPageSize,
     },
-    // Prices each list by its `limit`, for graphql/operation-limits.ts to add up.
+    // Prices each list by its `limit`, for `useOperationLimits` to add up.
     complexity: true,
     onWrite,
   });

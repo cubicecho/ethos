@@ -1,7 +1,6 @@
+import { AUTH_DEFAULTS, type MagicLink } from '@cubicecho/server-kit/auth';
 import { createTransport } from 'nodemailer';
 import { smtpFrom, smtpUrl } from '../core/config.ts';
-import { AUTH_DEFAULTS } from '../core/defaults.ts';
-import type { MagicLink } from './better-auth.ts';
 
 /**
  * Emails a sign-in link through `SMTP_URL`. The link is never logged.

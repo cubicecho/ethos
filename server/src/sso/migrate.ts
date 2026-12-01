@@ -14,7 +14,7 @@ import type { DB } from '@ethos/db';
 import { accounts, type OidcSettings, oidcSettings, ssoDeviceClients, ssoProviders } from '@ethos/db/schema';
 import { eq } from 'drizzle-orm';
 import { OIDC_PROVIDER_ID, serverUrl } from '../core/config.ts';
-import { AUTH_DEFAULTS } from '../core/defaults.ts';
+import { SIGN_IN_DEFAULTS } from '../core/defaults.ts';
 import { SSO_CALLBACK_PATH } from '../http/sso.ts';
 
 // Moving a pairing from `oidc_settings` (one provider, signed in through
@@ -63,7 +63,7 @@ export type PairingMove = (typeof PairingMove)[keyof typeof PairingMove];
 export interface MoveOptions {
   /** Whether OIDC_ISSUER names a provider, whose id `oidc` then is: its accounts stay under it. */
   hasEnvProvider: boolean;
-  /** How long a provider call may take. `AUTH_DEFAULTS.oidcPairingTimeoutMs` by default; tests pass less. */
+  /** How long a provider call may take. `SIGN_IN_DEFAULTS.oidcPairingTimeoutMs` by default; tests pass less. */
   providerTimeoutMs?: number;
 }
 
@@ -76,7 +76,7 @@ export interface MoveOptions {
  */
 export async function movePairing(
   db: DB,
-  { hasEnvProvider, providerTimeoutMs = AUTH_DEFAULTS.oidcPairingTimeoutMs }: MoveOptions,
+  { hasEnvProvider, providerTimeoutMs = SIGN_IN_DEFAULTS.oidcPairingTimeoutMs }: MoveOptions,
 ): Promise<{ move: PairingMove; providerId?: string; reason?: string }> {
   const [row]: OidcSettings[] = await db.select().from(oidcSettings).limit(1);
   if (row === undefined) {
