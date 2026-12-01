@@ -1,3 +1,9 @@
+## [7.0.1](https://github.com/cubicecho/ethos/compare/v7.0.0...v7.0.1) (2026-12-01)
+
+### Bug Fixes
+
+* run on server-kit, and limit pairing ([acfd647](https://github.com/cubicecho/ethos/commit/acfd647cc10c01c85ceb24ca8e5b080ca758bf56)), closes [#50](https://github.com/cubicecho/ethos/issues/50) [#51](https://github.com/cubicecho/ethos/issues/51) [#52](https://github.com/cubicecho/ethos/issues/52) [#53](https://github.com/cubicecho/ethos/issues/53)
+
 # [7.0.0](https://github.com/cubicecho/ethos/compare/v6.0.0...v7.0.0) (2026-12-01)
 
 * feat!: take days as Date, on drizzle rc.5 and drizzle-graphql 19 ([afb96fe](https://github.com/cubicecho/ethos/commit/afb96fe8a96fe717bb42c56b76b9a0aed0539fc2))
