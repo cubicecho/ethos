@@ -1,3 +1,12 @@
+# [7.0.0](https://github.com/cubicecho/ethos/compare/v6.0.0...v7.0.0) (2026-12-01)
+
+* feat!: take days as Date, on drizzle rc.5 and drizzle-graphql 19 ([afb96fe](https://github.com/cubicecho/ethos/commit/afb96fe8a96fe717bb42c56b76b9a0aed0539fc2))
+
+### BREAKING CHANGES
+
+* a client that declares a day variable as String declares it
+  as Date. The min and max aggregates no longer carry ids.
+
 # [6.0.0](https://github.com/cubicecho/ethos/compare/v5.4.0...v6.0.0) (2026-11-29)
 
 * feat!: sign in through OIDC providers kept by the pairing plugin ([d4a8343](https://github.com/cubicecho/ethos/commit/d4a8343d63fe170305d733549ee8960d07204888))
