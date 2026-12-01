@@ -1,4 +1,5 @@
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { id, moment, timestamps } from '@cubicecho/server-kit/columns';
+import { boolean, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { users } from './users.ts';
 
 /**
@@ -8,7 +9,7 @@ import { users } from './users.ts';
 export const apikeys = pgTable(
   'apikeys',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: id(),
     configId: text('config_id').notNull().default('default'),
     name: text('name'),
     /** The key's first characters, kept in the clear so a list can tell keys apart. */
@@ -22,20 +23,16 @@ export const apikeys = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     refillInterval: integer('refill_interval'),
     refillAmount: integer('refill_amount'),
-    lastRefillAt: timestamp('last_refill_at', { withTimezone: true }),
+    lastRefillAt: moment('last_refill_at'),
     enabled: boolean('enabled').notNull().default(true),
     rateLimitEnabled: boolean('rate_limit_enabled').notNull().default(true),
     rateLimitTimeWindow: integer('rate_limit_time_window'),
     rateLimitMax: integer('rate_limit_max'),
     requestCount: integer('request_count').notNull().default(0),
     remaining: integer('remaining'),
-    lastRequest: timestamp('last_request', { withTimezone: true }),
-    expiresAt: timestamp('expires_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    lastRequest: moment('last_request'),
+    expiresAt: moment('expires_at'),
+    ...timestamps(),
     permissions: text('permissions'),
     /** JSON, serialized by the plugin. */
     metadata: text('metadata'),

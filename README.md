@@ -104,9 +104,11 @@ domain.
 
 ### Upgrading from Postgres 17
 
-Postgres 18 can't read a 17 volume, and refuses to start on one. Upgrade it once
-with [pgautoupgrade](https://github.com/pgautoupgrade/docker-pgautoupgrade),
-which runs `pg_upgrade`:
+Ethos 9 needs Postgres 18, and stops at boot on an older one without changing
+anything. Postgres 18 can't read a 17 volume, and refuses to start on one.
+Upgrade it once with
+[pgautoupgrade](https://github.com/pgautoupgrade/docker-pgautoupgrade), which
+runs `pg_upgrade`:
 
 ```bash
 docker compose down

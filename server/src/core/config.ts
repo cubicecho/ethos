@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import type { PinnedProvider } from '@cubicecho/better-auth-oidc-pairing';
-import { DATABASE_DEFAULTS } from '@ethos/db/defaults';
+import { DATABASE_DEFAULTS } from '@cubicecho/server-kit/db';
 import { SERVER_DEFAULTS, SIGN_IN_DEFAULTS } from './defaults.ts';
 
 /** What `version()` answers when the root package.json cannot be read. */

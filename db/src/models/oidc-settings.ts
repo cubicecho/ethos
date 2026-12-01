@@ -1,5 +1,6 @@
+import { moment } from '@cubicecho/server-kit/columns';
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { check, pgTable, text } from 'drizzle-orm/pg-core';
 
 /**
  * Where a pairing was kept before the providers moved to `sso_providers`: one row or none. Only the boot
@@ -26,7 +27,7 @@ export const oidcSettings = pgTable(
     deviceClientId: text('device_client_id'),
     deviceRegistrationAccessToken: text('device_registration_access_token'),
     deviceRegistrationClientUri: text('device_registration_client_uri'),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
+    updatedAt: moment('updated_at')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

@@ -295,7 +295,7 @@ because a remote daemon breaks two defaults at once: publishing on `127.0.0.1`
 binds the *daemon host's* loopback, and a `DATABASE_URL` naming `127.0.0.1`
 names a machine with no Postgres on it. The script reads the active context,
 binds accordingly, and prints the connection string instead of rewriting `.env`
-behind you. The other half is `db/src/ssl.ts`: demanding TLS from a plaintext
+behind you. The other half is server-kit's `connectionOptions`: demanding TLS from a plaintext
 Postgres does not degrade, it resets the connection, so "is this address
 private" has to be answered from the parsed hostname — loopback, RFC1918,
 unique-local, a dotless service name, and the private-use suffixes (`.lan`,
@@ -303,11 +303,18 @@ unique-local, a dotless service name, and the private-use suffixes (`.lan`,
 hostname says nothing about reach.
 
 **A reachable Postgres without the database gets it created.** Boot and
-`npm run db:migrate` go through `prepareDatabase` in `db/src/create.ts`: only
+`npm run db:migrate` go through server-kit's `prepareDatabase`: only
 when the first query answers `3D000` does it connect to the same server's
 `postgres` database and `CREATE DATABASE`, so a server that already has it is
 never asked anything more. Losing the race to another instance counts as done,
 and a role without `CREATEDB` is told so in one line rather than a stack trace.
+A server older than Postgres 18 is refused the same way, before anything is
+migrated.
+
+**Ids are UUIDv7.** The database makes them (`uuidv7()`, server-kit's `id()`),
+and the app makes a new habit's with cubeui's `newId()`, so the row is keyed
+before the server answers. Rows from before are v4 and stay so. Never rewrite
+one, and never use an id as a secret.
 
 **`/mcp` is `/graphql` with a different envelope.** `server/src/graphql/mcp.ts`
 projects the same schema instance as MCP tools, and `createContextFactory` in
@@ -479,7 +486,7 @@ answer rather than a partial view of it. Clearing the last day really does leave
 `entries` empty, and merging would keep a day the habit no longer has. A new
 relation list read anywhere in the app belongs in that map.
 
-**Creates carry a client-generated id.** `newId()` in `src/lib/ids.ts` mints the
+**Creates carry a client-generated id.** `newId()` in `src/lib/new-id.ts` mints the
 UUID, the create mutation sends it in `values`, and Postgres keeps it. That is
 what lets a new row be written to the cache before the request leaves: the
 optimistic entry and the server's are the same normalized object, so nothing

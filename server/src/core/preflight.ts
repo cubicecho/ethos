@@ -2,7 +2,7 @@
 // token. Imported for its side effects as the very first import of index.ts, so
 // a misconfigured instance fails with a sentence rather than a stack trace.
 
-import { isPrivateHost } from '@ethos/db/ssl';
+import { isPrivateHost } from '@cubicecho/server-kit/db';
 import {
   allowsPublicLocalNet,
   appUrl,
