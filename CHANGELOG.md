@@ -1,3 +1,12 @@
+# [9.0.0](https://github.com/cubicecho/ethos/compare/v8.0.0...v9.0.0) (2026-12-01)
+
+* feat!: UUIDv7 ids, and the database boot from server-kit ([508225b](https://github.com/cubicecho/ethos/commit/508225bc47569ce90c93ecd2f978d94410859495))
+
+### BREAKING CHANGES
+
+* Postgres 18 is required. The server stops at boot on an older
+  one, with nothing changed. See "Upgrading from Postgres 17" in the README.
+
 # [8.0.0](https://github.com/cubicecho/ethos/compare/v7.0.1...v8.0.0) (2026-12-01)
 
 * feat!: run on Postgres 18 ([2fa174a](https://github.com/cubicecho/ethos/commit/2fa174a5e542abd03645514858b12f1e42b68b3e))
