@@ -1,12 +1,12 @@
 import { ProviderSource } from '@cubicecho/better-auth-oidc-pairing';
+import { sendsMagicLinks } from '@cubicecho/server-kit/auth';
+import { forbidden } from '@cubicecho/server-kit/graphql';
 import { assertObjectType, extendSchema, type GraphQLSchema, parse } from 'graphql';
 import { secureLocalNet } from '../core/config.ts';
 import { type Context, Credential } from '../core/context.ts';
-import { forbidden, unauthenticated } from '../core/errors.ts';
 import { ssoSignInPath, ssoSignInUrl } from '../http/sso.ts';
 import { deviceClientId } from '../sso/device-client.ts';
 import { listProviders } from '../sso/resolvers.ts';
-import { sendsMagicLinks } from './better-auth.ts';
 
 const AUTH_SDL = parse(`
   """Which ways of signing in this instance offers, so the sign-in page shows only those."""
@@ -46,19 +46,6 @@ const AUTH_SDL = parse(`
 /** What a key or a provider token that reaches for a session's operations is told. */
 const SESSION_ONLY =
   'Only a person signed in to Ethos can do this. An API key or an access token from your provider cannot.';
-
-/**
- * The caller's user id, or a thrown UNAUTHENTICATED.
- *
- * @param context - The request context.
- * @returns The signed-in user's id.
- */
-export function requireAuth(context: Context): string {
-  if (!context.userId) {
-    throw unauthenticated('Unauthenticated');
-  }
-  return context.userId;
-}
 
 /**
  * Refuses an API key or a provider access token, for what is a session's alone: signing in and out, sessions, and

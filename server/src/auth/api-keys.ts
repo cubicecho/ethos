@@ -1,8 +1,9 @@
+import { requireAuth } from '@cubicecho/server-kit/graphql';
 import { apikeys } from '@ethos/db/schema';
 import { desc, eq } from 'drizzle-orm';
 import { assertObjectType, extendSchema, type GraphQLSchema, parse } from 'graphql';
 import type { Context } from '../core/context.ts';
-import { refuseUnlessSession, requireAuth } from './resolvers.ts';
+import { refuseUnlessSession } from './resolvers.ts';
 
 // API keys: how another program calls Ethos as one of its users. Minting and
 // revoking are better-auth's own `createApiKey` and `deleteApiKey`, served by

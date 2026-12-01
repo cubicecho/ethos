@@ -1,7 +1,8 @@
+import type { MagicLink } from '@cubicecho/server-kit/auth';
+import { ErrorCode } from '@cubicecho/server-kit/graphql';
 import * as dbSchema from '@ethos/db/schema';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Auth, type MagicLink, sessionUserId } from '../../auth/better-auth.ts';
-import { ErrorCode } from '../../core/errors.ts';
+import { type Auth, sessionUserId } from '../../auth/better-auth.ts';
 import {
   closeTestDb,
   createClient,

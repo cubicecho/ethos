@@ -1,9 +1,9 @@
 import type { Server } from 'node:http';
+import { ErrorCode } from '@cubicecho/server-kit/graphql';
 import * as dbSchema from '@ethos/db/schema';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API_KEY_HEADER, API_KEY_PREFIX, type Auth } from '../../auth/better-auth.ts';
-import { ErrorCode } from '../../core/errors.ts';
 import { createApp } from '../../http/app.ts';
 import {
   closeTestDb,

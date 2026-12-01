@@ -1,16 +1,17 @@
 import { addTypenameToDocument } from '@apollo/client/utilities';
+import { assertWithinLimits, ErrorCode, OPERATION_LIMIT_DEFAULTS } from '@cubicecho/server-kit/graphql';
 import { type DocumentNode, type GraphQLSchema, Kind, parse } from 'graphql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // The documents the web client really sends, as its codegen wrote them. A copy
 // kept here would go on passing after the client changed.
 import * as appDocuments from '../../../../app/src/__generated__/graphql.ts';
-import { OPERATION_LIMIT_DEFAULTS } from '../../core/defaults.ts';
-import { ErrorCode } from '../../core/errors.ts';
+import { OPERATION_LIMIT_OVERRIDES } from '../../core/defaults.ts';
 import { createSchema } from '../../graphql/build-schema.ts';
-import { assertWithinLimits } from '../../graphql/operation-limits.ts';
 import { closeTestDb, createClient, createTestDb, createUser, type TestDb } from '../helpers.ts';
 
-const { maxAliases, maxDepth, maxPageSize } = OPERATION_LIMIT_DEFAULTS;
+/** What the server holds an operation to. */
+const LIMITS = { ...OPERATION_LIMIT_DEFAULTS, ...OPERATION_LIMIT_OVERRIDES };
+const { maxAliases, maxDepth, maxPageSize } = LIMITS;
 
 let db: TestDb;
 let schema: GraphQLSchema;
@@ -25,7 +26,7 @@ afterAll(() => closeTestDb(db));
 /** The `extensions.code` `assertWithinLimits` throws for `query`, or undefined when it passes. */
 function refusalOf(query: string): unknown {
   try {
-    assertWithinLimits({ schema, document: parse(query) }, OPERATION_LIMIT_DEFAULTS);
+    assertWithinLimits({ schema, document: parse(query) }, LIMITS);
     return undefined;
   } catch (error) {
     return error instanceof Error && 'extensions' in error ? (error.extensions as { code?: unknown }).code : error;
@@ -79,9 +80,7 @@ describe('assertWithinLimits', () => {
   });
 
   it.each(sent)('lets the app send %s', (_name, document) => {
-    expect(() =>
-      assertWithinLimits({ schema, document, variables: VARIABLES }, OPERATION_LIMIT_DEFAULTS),
-    ).not.toThrow();
+    expect(() => assertWithinLimits({ schema, document, variables: VARIABLES }, LIMITS)).not.toThrow();
   });
 
   it('prices __typename at nothing', () => {

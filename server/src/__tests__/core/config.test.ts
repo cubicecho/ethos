@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { allowedOrigins, DEV_SECRET, describeWeakSecret, PLACEHOLDER_SECRET, trustProxy } from '../../core/config.ts';
-import { AUTH_DEFAULTS } from '../../core/defaults.ts';
+import { SIGN_IN_DEFAULTS } from '../../core/defaults.ts';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -16,11 +16,11 @@ describe('describeWeakSecret', () => {
   });
 
   it('refuses a secret one character short', () => {
-    expect(describeWeakSecret('x'.repeat(AUTH_DEFAULTS.minSecretLength - 1))).toContain('shorter than');
+    expect(describeWeakSecret('x'.repeat(SIGN_IN_DEFAULTS.minSecretLength - 1))).toContain('shorter than');
   });
 
   it('accepts a secret of the minimum length', () => {
-    expect(describeWeakSecret('x'.repeat(AUTH_DEFAULTS.minSecretLength))).toBeUndefined();
+    expect(describeWeakSecret('x'.repeat(SIGN_IN_DEFAULTS.minSecretLength))).toBeUndefined();
   });
 });
 

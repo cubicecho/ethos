@@ -14,7 +14,7 @@ monorepo (npm workspaces) with three packages — `app/` (frontend), `server/`
 | -------- | -------------------------------------------------------- |
 | Frontend | React 19, Expo Router (web target), Apollo Client        |
 | UI       | React Native primitives, NativeWind 5 + Tailwind 4, cubeui (native registry) |
-| API      | graphql-yoga 5 on Express 5, GraphQL                     |
+| API      | graphql-yoga 6 on Express 5, GraphQL, `@cubicecho/server-kit` |
 | Auth     | better-auth (magic link or OIDC, bearer), sessions in Postgres |
 | Database | Drizzle ORM + PostgreSQL (`postgres-js`)                 |
 | Testing  | Vitest, PGlite as an in-memory Postgres fixture          |
@@ -65,15 +65,13 @@ ethos/
 │       ├── http/            # Plain HTTP, nothing GraphQL
 │       │   ├── app.ts           # The Express app: every route, in order
 │       │   ├── sso.ts           # The OIDC sign-in's start and callback, carried to the pairing plugin's routes
-│       │   ├── protected-resource.ts # RFC 9728 metadata, and the challenge a refused bearer gets
-│       │   └── static.ts        # Serves the built web client
+│       │   └── protected-resource.ts # RFC 9728 metadata, and the challenge a refused bearer gets
 │       ├── graphql/         # The schema, and what applies to every table in it
 │       │   ├── build-schema.ts  # createSchema(db) — buildSchema + extensions
 │       │   ├── schema.ts        # Binds createSchema to the real database
 │       │   ├── write-schema.ts  # Codegen entry: prints the SDL
 │       │   ├── handler.ts       # The /graphql handler (Yoga), and the context /mcp shares
 │       │   ├── mcp.ts           # The /mcp handler: the queries as read-only MCP tools
-│       │   ├── logger.ts        # Where Yoga logs, and what a masked error prints
 │       │   ├── tenancy.ts       # Row scope + server-owned columns, as buildSchema config
 │       │   ├── write-guards.ts  # onWrite checks the row scope cannot express
 │       │   └── loaders.ts       # Per-request DataLoaders
@@ -84,10 +82,9 @@ ethos/
 │       │   ├── admin.ts         # The instance's admin (the first account), the setup window, and who may pair
 │       │   ├── endpoints.ts     # better-auth's own endpoints as GraphQL: signInMagicLink, magicLinkVerify, sessions, signOut, API keys
 │       │   ├── api-keys.ts      # SDL extension: apiKeys, and that only a session manages keys
-│       │   ├── resolvers.ts     # SDL extension: authConfig, requireAuth, and what only a session may do
+│       │   ├── resolvers.ts     # SDL extension: authConfig, and what only a session may do
 │       │   ├── email.ts         # Sends a sign-in link through SMTP_URL
-│       │   ├── throttle.ts      # Which sign-in flows are limited, and by what key
-│       │   └── rate-limit.ts    # In-process limiter for sign-in requests
+│       │   └── flows.ts         # Which sign-in flows are limited
 │       ├── sso/             # OIDC providers, kept by @cubicecho/better-auth-oidc-pairing
 │       │   ├── providers.ts     # The providers in effect, read from the plugin's table (tokens, RFC 9728 metadata)
 │       │   ├── device-client.ts # The device client pairing registers beside each provider, and whether it is on
@@ -354,7 +351,7 @@ rows (`sso/providers.ts`): the token's `iss` picks the provider, and it must be
 signed with a key from that provider's JWKS by an asymmetric algorithm it
 advertises (`PROVIDER_TOKEN_ALGORITHMS`; never `none` or HS*), `iss` the
 provider's, `aud` including `OIDC_API_AUDIENCE`, `typ` `at+jwt`, inside
-`AUTH_DEFAULTS.providerTokenClockToleranceSeconds`. Its `sub` becomes a user
+`SIGN_IN_DEFAULTS.providerTokenClockToleranceSeconds`. Its `sub` becomes a user
 only through the `accounts` row for **that** provider's id (`userForSubject`),
 **never by email**, so the person signs in through the browser once first. It
 reads and writes every row a session can. What it may not do is what a key may
@@ -382,7 +379,7 @@ second registration leaves pairing done without one, as before the plugin, so
 client cannot be stored, after deleting it at the provider. `afterUnpair` is
 `forgetDeviceClient`: RFC 7592 delete, then the row, whatever the provider says.
 It is told to device apps only while its registration lists the device code
-grant (asked at most every `AUTH_DEFAULTS.deviceClientCheckSeconds`): heautou
+grant (asked at most every `SIGN_IN_DEFAULTS.deviceClientCheckSeconds`): heautou
 holds it back until its admin turns it on. With no `OIDC_ISSUER`,
 `OIDC_DEVICE_CLIENT_ID` still wins for a paired provider, as when there could be
 only one. Pairing registers `client_uri: serverUrl()` (the plugin's
@@ -598,13 +595,13 @@ one of these has found a decision, not a mistake.
   Registration) and stores a row the plugin reads per sign-in, so the button
   appears at once: the instance is built once, at boot, and never rebuilt, and
   `index.ts` calls `auth.api.listOidcProviders` once so a bad table stops the
-  boot. Up to `AUTH_DEFAULTS.oidcMaxProviders` are paired beside the environment's
+  boot. Up to `SIGN_IN_DEFAULTS.oidcMaxProviders` are paired beside the environment's
   (`OIDC_ISSUER`), which is passed as `pinned` (id `oidc`) by `index.ts` alone,
   `null` when unset; every other instance (the one describing the GraphQL fields,
   tests) leaves `pinned` out, so it never touches that row. Who may pair is
   `mayChangeSignIn` (`auth/admin.ts`), which the plugin asks with the session from
   the request's headers: the admin at any time, or anyone while there are no
-  accounts but only within `AUTH_DEFAULTS.ssoSetupWindowMinutes` of the server
+  accounts but only within `SIGN_IN_DEFAULTS.ssoSetupWindowMinutes` of the server
   starting (`startedAt`, captured first in `index.ts`). Refusals carry the
   plugin's code as `extensions.reason` (`SETUP_WINDOW_CLOSED` for a closed window).
   better-auth's base URL is `SERVER_URL`, which in development is not `APP_URL`,

@@ -1,19 +1,17 @@
+import { createRateLimiter, type RateLimiter } from '@cubicecho/server-kit/auth';
+import { checkHealth, createStaticHandler, HTTP_DEFAULTS, HttpStatus } from '@cubicecho/server-kit/http';
 import type { DB } from '@ethos/db';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import type { Auth } from '../auth/better-auth.ts';
 import { createProviderTokens } from '../auth/provider-tokens.ts';
-import { createRateLimiter, type RateLimiter } from '../auth/rate-limit.ts';
-import { oidcApiAudience } from '../core/config.ts';
-import { HTTP_DEFAULTS, type HttpSettings } from '../core/defaults.ts';
-import { HttpStatus } from '../core/wire.ts';
+import { oidcApiAudience, version } from '../core/config.ts';
+import { SERVER_DEFAULTS, type ServerSettings } from '../core/defaults.ts';
 import { createSchema } from '../graphql/build-schema.ts';
 import { createContextFactory, createGraphQLHandler } from '../graphql/handler.ts';
 import { createMcpHandler } from '../graphql/mcp.ts';
-import { checkHealth } from './health.ts';
 import { mountProtectedResource } from './protected-resource.ts';
 import { mountSso } from './sso.ts';
-import { createStaticHandler } from './static.ts';
 
 /** What the app talks to. Tests pass PGlite. */
 export interface AppDeps {
@@ -28,7 +26,7 @@ export interface AppDeps {
   /** Origins a browser may call from, or `true` for any. The default is none but the app's own. */
   allowedOrigins?: string[] | true;
   /** Express's `trust proxy`: whether, and how far, to believe `X-Forwarded-For`. */
-  trustProxy?: HttpSettings['trustProxy'];
+  trustProxy?: ServerSettings['trustProxy'];
   /** Whether /mcp serves the queries as MCP tools. Off, it answers 404. */
   mcp?: boolean;
   /** The built web client's directory. Left out in tests that do not serve it. */
@@ -50,8 +48,8 @@ export async function createApp({
   auth,
   limiter = createRateLimiter(),
   allowedOrigins = [],
-  trustProxy = HTTP_DEFAULTS.trustProxy,
-  mcp = HTTP_DEFAULTS.mcp,
+  trustProxy = SERVER_DEFAULTS.trustProxy,
+  mcp = SERVER_DEFAULTS.mcp,
   staticDir,
 }: AppDeps): Promise<Express> {
   const app = express();
@@ -79,7 +77,7 @@ export async function createApp({
     });
   }
   app.get('/healthz', async (_request, response) => {
-    const health = await checkHealth(db);
+    const health = await checkHealth(db, version());
     response.status(health.ok ? HttpStatus.Ok : HttpStatus.ServiceUnavailable).json(health);
   });
   // Before the static handler, whose fallback would answer both paths with the app. Always

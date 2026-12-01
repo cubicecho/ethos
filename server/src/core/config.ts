@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import type { PinnedProvider } from '@cubicecho/better-auth-oidc-pairing';
 import { DATABASE_DEFAULTS } from '@ethos/db/defaults';
-import { AUTH_DEFAULTS, HTTP_DEFAULTS } from './defaults.ts';
+import { SERVER_DEFAULTS, SIGN_IN_DEFAULTS } from './defaults.ts';
 
 /** What `version()` answers when the root package.json cannot be read. */
 const UNKNOWN_VERSION = 'unknown';
@@ -28,8 +28,8 @@ export function describeWeakSecret(secret: string | undefined): string | undefin
   if (secret === DEV_SECRET || secret === PLACEHOLDER_SECRET) {
     return 'is a published default';
   }
-  if (secret.length < AUTH_DEFAULTS.minSecretLength) {
-    return `is shorter than ${AUTH_DEFAULTS.minSecretLength} characters`;
+  if (secret.length < SIGN_IN_DEFAULTS.minSecretLength) {
+    return `is shorter than ${SIGN_IN_DEFAULTS.minSecretLength} characters`;
   }
   return undefined;
 }
@@ -103,7 +103,7 @@ export function version(): string {
  * @returns The port number.
  */
 export function port(): number {
-  return Number(process.env.PORT ?? HTTP_DEFAULTS.port);
+  return Number(process.env.PORT ?? SERVER_DEFAULTS.port);
 }
 
 /**
@@ -159,7 +159,7 @@ export function allowedOrigins(): string[] | true {
 export function trustProxy(): boolean | number | string {
   const value = (process.env.TRUST_PROXY ?? '').trim();
   if (value === '') {
-    return HTTP_DEFAULTS.trustProxy;
+    return SERVER_DEFAULTS.trustProxy;
   }
   if (/^\d+$/.test(value)) {
     return Number(value);
@@ -176,11 +176,11 @@ export function trustProxy(): boolean | number | string {
  * Off unless asked for: an enabled endpoint lists the schema's queries to
  * anyone who can reach it, though every call still needs a session.
  *
- * @returns `MCP_ENABLED` as a flag, or `HTTP_DEFAULTS.mcp` when unset.
+ * @returns `MCP_ENABLED` as a flag, or `SERVER_DEFAULTS.mcp` when unset.
  */
 export function mcpEnabled(): boolean {
   const value = process.env.MCP_ENABLED ?? '';
-  return value.trim() === '' ? HTTP_DEFAULTS.mcp : isFlagOn(value);
+  return value.trim() === '' ? SERVER_DEFAULTS.mcp : isFlagOn(value);
 }
 
 /**
@@ -210,11 +210,11 @@ function envDisabled(value: string | undefined): boolean {
  * as anyone. On only where nothing hostile can reach it, which preflight checks
  * against `APP_URL`.
  *
- * @returns `SECURE_LOCAL_NET` as a flag, or `AUTH_DEFAULTS.secureLocalNet` when unset.
+ * @returns `SECURE_LOCAL_NET` as a flag, or `SIGN_IN_DEFAULTS.secureLocalNet` when unset.
  */
 export function secureLocalNet(): boolean {
   const value = process.env.SECURE_LOCAL_NET ?? '';
-  return value.trim() === '' ? AUTH_DEFAULTS.secureLocalNet : isFlagOn(value);
+  return value.trim() === '' ? SIGN_IN_DEFAULTS.secureLocalNet : isFlagOn(value);
 }
 
 /**
@@ -289,8 +289,8 @@ export function oidcConfig(): OidcConfig | null {
     issuer: issuer.replace(/\/+$/, ''),
     clientId,
     clientSecret: process.env.OIDC_CLIENT_SECRET?.trim() ?? '',
-    clientAuth: clientAuth === 'client_secret_post' ? clientAuth : AUTH_DEFAULTS.oidcClientAuth,
-    name: process.env.OIDC_NAME?.trim() || AUTH_DEFAULTS.oidcName,
+    clientAuth: clientAuth === 'client_secret_post' ? clientAuth : SIGN_IN_DEFAULTS.oidcClientAuth,
+    name: process.env.OIDC_NAME?.trim() || SIGN_IN_DEFAULTS.oidcName,
   };
 }
 

@@ -2,6 +2,7 @@ import './core/preflight.ts';
 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stopOnSignals } from '@cubicecho/server-kit/http';
 import { closeDatabase, db } from '@ethos/db';
 import { CannotCreateDatabaseError, prepareDatabase } from '@ethos/db/create';
 import { errorCode, RETRYABLE_CODES } from '@ethos/db/wait';
@@ -22,7 +23,6 @@ import {
   trustProxy,
 } from './core/config.ts';
 import { createApp } from './http/app.ts';
-import { stopOnSignals } from './http/shutdown.ts';
 import { movePairing, PairingMove } from './sso/migrate.ts';
 
 export type { Context } from './core/context.ts';

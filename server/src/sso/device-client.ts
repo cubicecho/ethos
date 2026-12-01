@@ -3,8 +3,8 @@ import type { DB } from '@ethos/db';
 import * as dbSchema from '@ethos/db/schema';
 import { eq } from 'drizzle-orm';
 import { oidcDeviceClientId, serverUrl } from '../core/config.ts';
-import { AUTH_DEFAULTS } from '../core/defaults.ts';
-import { MS_PER_SECOND } from '../core/wire.ts';
+import { MS_PER_SECOND } from '../core/consts.ts';
+import { SIGN_IN_DEFAULTS } from '../core/defaults.ts';
 
 // The public client device apps (Home Assistant) use at a provider for the
 // device flow (RFC 8628). When a provider's discovery document offers the device
@@ -17,7 +17,7 @@ import { MS_PER_SECOND } from '../core/wire.ts';
 // The provider may hold the client's device flow back until its admin turns it
 // on: heautou does, and removes the client when they turn it off. Ethos reads its
 // registration to see which (`deviceClientId`), and remembers the answer for
-// AUTH_DEFAULTS.deviceClientCheckSeconds, because `authConfig` is read signed out.
+// SIGN_IN_DEFAULTS.deviceClientCheckSeconds, because `authConfig` is read signed out.
 //
 // The setup token is a credential: it is sent once, to the registration endpoint
 // the issuer's own discovery document names, and never logged or stored.
@@ -122,7 +122,7 @@ async function registerDeviceClient(endpoint: string, token: string): Promise<De
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(deviceClientMetadata()),
-      signal: AbortSignal.timeout(AUTH_DEFAULTS.oidcPairingTimeoutMs),
+      signal: AbortSignal.timeout(SIGN_IN_DEFAULTS.oidcPairingTimeoutMs),
     });
     if (response.ok === false) {
       console.warn(`[sso] the OIDC provider answered ${response.status} to registering a device client`);
@@ -169,7 +169,7 @@ export async function keepDeviceClient(db: DB, event: PairedEvent): Promise<void
       .values(row)
       .onConflictDoUpdate({ target: dbSchema.ssoDeviceClients.providerId, set: row });
   } catch (error) {
-    await deleteClient(device, { providerTimeoutMs: AUTH_DEFAULTS.oidcPairingTimeoutMs });
+    await deleteClient(device, { providerTimeoutMs: SIGN_IN_DEFAULTS.oidcPairingTimeoutMs });
     throw error;
   }
   forgetDeviceClientCheck();
@@ -190,7 +190,7 @@ export async function forgetDeviceClient(db: DB, event: Pick<UnpairedEvent, 'pro
   if (row === undefined) {
     return;
   }
-  const outcome = await deleteClient(row, { providerTimeoutMs: AUTH_DEFAULTS.oidcPairingTimeoutMs });
+  const outcome = await deleteClient(row, { providerTimeoutMs: SIGN_IN_DEFAULTS.oidcPairingTimeoutMs });
   if (QUIET_OUTCOMES.includes(outcome) === false) {
     console.warn(`[sso] the provider did not delete the device client for ${event.providerId}: ${outcome}`);
   }
@@ -210,7 +210,7 @@ async function hasDeviceFlow(uri: string, token: string): Promise<boolean> {
   try {
     const response = await fetch(uri, {
       headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
-      signal: AbortSignal.timeout(AUTH_DEFAULTS.oidcPairingTimeoutMs),
+      signal: AbortSignal.timeout(SIGN_IN_DEFAULTS.oidcPairingTimeoutMs),
     });
     if (response.ok === false) {
       return false;
@@ -260,7 +260,7 @@ export async function deviceClientId(
   if (answer === undefined || answer.until <= now) {
     answer = {
       hasDeviceFlow: await hasDeviceFlow(uri, token),
-      until: now + AUTH_DEFAULTS.deviceClientCheckSeconds * MS_PER_SECOND,
+      until: now + SIGN_IN_DEFAULTS.deviceClientCheckSeconds * MS_PER_SECOND,
     };
     checked.set(uri, answer);
   }

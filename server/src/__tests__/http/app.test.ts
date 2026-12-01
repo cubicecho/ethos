@@ -2,12 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createRateLimiter } from '@cubicecho/server-kit/auth';
+import { ErrorCode, OPERATION_LIMIT_DEFAULTS } from '@cubicecho/server-kit/graphql';
+import { HttpStatus } from '@cubicecho/server-kit/http';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createRateLimiter } from '../../auth/rate-limit.ts';
 import { version } from '../../core/config.ts';
-import { OPERATION_LIMIT_DEFAULTS } from '../../core/defaults.ts';
-import { ErrorCode } from '../../core/errors.ts';
-import { HttpStatus } from '../../core/wire.ts';
 import { createApp } from '../../http/app.ts';
 import {
   closeTestDb,
@@ -140,6 +139,7 @@ describe('app', () => {
 
 describe('app whose database does not answer', () => {
   it('reports itself unhealthy with a 503', async () => {
+    const logged = vi.spyOn(console, 'error').mockReturnValue();
     const db = await createTestDb();
     const down = Object.create(db, { execute: { value: () => Promise.reject(new Error('connection refused')) } });
     const app = await createApp({ db: down, auth: createTestAuth(db).auth });
@@ -149,7 +149,10 @@ describe('app whose database does not answer', () => {
     await new Promise<void>((resolve) => sick.close(() => resolve()));
     await closeTestDb(db);
     expect(response.status).toBe(HttpStatus.ServiceUnavailable);
-    expect(await response.json()).toEqual({ ok: false, version: version(), error: 'connection refused' });
+    // Why is for the log. Anyone may ask, and a driver's error names hosts and users.
+    expect(await response.json()).toEqual({ ok: false, version: version() });
+    expect(logged.mock.calls.flat().join(' ')).toContain('connection refused');
+    logged.mockRestore();
   });
 });
 

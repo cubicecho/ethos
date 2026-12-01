@@ -1,56 +1,25 @@
-// Every number an operator or a maintainer might want to change, in one place.
+// Every number an operator or a maintainer might want to change that server-kit does not own, in one place.
 // This file imports nothing, computes nothing and reads no environment.
 
-export interface HttpSettings {
+export interface ServerSettings {
   /** The port the server listens on when `PORT` is unset. */
   port: number;
-  /** How long a browser may keep a hashed bundle without asking again. */
-  immutableCacheSeconds: number;
-  /** How long shutdown lets requests in flight finish before closing their sockets. */
-  drainSeconds: number;
-  /** How long shutdown may take in all before the process exits anyway. */
-  shutdownDeadlineSeconds: number;
   /**
    * Whether `X-Forwarded-For` names the client: false, a hop count, or what
    * Express's `trust proxy` accepts. False believes only the socket.
    */
   trustProxy: boolean | number | string;
-  /** The largest request body /graphql and /mcp read, as `bytes` writes sizes. Larger is a 413. */
-  bodyLimit: string;
   /** Whether /mcp serves the queries as MCP tools. */
   mcp: boolean;
 }
 
-export const HTTP_DEFAULTS: Readonly<HttpSettings> = Object.freeze({
+export const SERVER_DEFAULTS: Readonly<ServerSettings> = Object.freeze({
   port: 3000,
-  immutableCacheSeconds: 31_536_000,
-  drainSeconds: 5,
-  shutdownDeadlineSeconds: 8,
   trustProxy: false,
-  bodyLimit: '1mb',
   mcp: false,
 });
 
-export interface RateLimitSettings {
-  /** Attempts one key may make inside a window. */
-  maxAttempts: number;
-  /** How long a window lasts. */
-  windowMinutes: number;
-  /** How many keys the limiter holds before it drops the ones that have gone quiet. */
-  sweepAtKeys: number;
-}
-
-export const RATE_LIMIT_DEFAULTS: Readonly<RateLimitSettings> = Object.freeze({
-  maxAttempts: 5,
-  windowMinutes: 15,
-  sweepAtKeys: 10_000,
-});
-
-export interface AuthSettings {
-  /** How long a session lasts after it was last used. Long: there is no second sign-in step to fall back on. */
-  sessionTtlDays: number;
-  /** How long a sign-in link is good for. Short: it travels by mail. */
-  magicLinkTtlMinutes: number;
+export interface SignInSettings {
   /** The shortest `BETTER_AUTH_SECRET` production accepts. `openssl rand -hex 32` gives twice this. */
   minSecretLength: number;
   /** Whether an email address alone signs in, when `SECURE_LOCAL_NET` is unset. */
@@ -81,9 +50,7 @@ export interface AuthSettings {
   providerTokenFetchTimeoutMs: number;
 }
 
-export const AUTH_DEFAULTS: Readonly<AuthSettings> = Object.freeze({
-  sessionTtlDays: 30,
-  magicLinkTtlMinutes: 15,
+export const SIGN_IN_DEFAULTS: Readonly<SignInSettings> = Object.freeze({
   minSecretLength: 32,
   secureLocalNet: false,
   oneTimeTokenTtlMinutes: 3,
@@ -134,29 +101,25 @@ export const HABIT_DEFAULTS: Readonly<HabitSettings> = Object.freeze({
   maxAmount: 100_000,
 });
 
-export interface OperationLimitSettings {
-  /** Rows a list field returns when the query states no `limit`. */
-  defaultPageSize: number;
-  /** The largest `limit` a query may state. Larger is refused, not trimmed. */
-  maxPageSize: number;
-  /** How many levels of selection a query may nest. */
-  maxDepth: number;
-  /** How many aliases one operation may use. An alias is how one request asks for a field many times. */
-  maxAliases: number;
+/** Where Ethos's bounds on one operation differ from server-kit's `OPERATION_LIMIT_DEFAULTS`. */
+export interface OperationLimitOverrides {
   /**
    * The most one operation may cost: roughly the fields it could return, lists priced by their `limit`.
    * The app's widest read is the overview: a page of habits, each with a month of days.
    */
   maxCost: number;
-  /** What a field costs when the schema states no price for it. */
-  defaultFieldCost: number;
 }
 
-export const OPERATION_LIMIT_DEFAULTS: Readonly<OperationLimitSettings> = Object.freeze({
-  defaultPageSize: 50,
-  maxPageSize: 500,
-  maxDepth: 8,
-  maxAliases: 15,
+export const OPERATION_LIMIT_OVERRIDES: Readonly<OperationLimitOverrides> = Object.freeze({
   maxCost: 15_000,
-  defaultFieldCost: 1,
+});
+
+/** Where Ethos's MCP door differs from server-kit's `MCP_DEFAULTS`. */
+export interface McpOverrides {
+  /** Levels of relations a tool's result includes. One would leave out a habit's `current` tally. */
+  selectionDepth: number;
+}
+
+export const MCP_OVERRIDES: Readonly<McpOverrides> = Object.freeze({
+  selectionDepth: 2,
 });

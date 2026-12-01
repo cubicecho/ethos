@@ -1,5 +1,5 @@
+import { ErrorCode } from '@cubicecho/server-kit/graphql';
 import { describe, expect, it } from 'vitest';
-import { ErrorCode } from '../../core/errors.ts';
 import {
   addDays,
   assertDay,

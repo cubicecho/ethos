@@ -1,8 +1,8 @@
 import type { DB } from '@ethos/db';
 import * as dbSchema from '@ethos/db/schema';
 import { and, eq, sql } from 'drizzle-orm';
-import { AUTH_DEFAULTS } from '../core/defaults.ts';
-import { MS_PER_MINUTE } from '../core/wire.ts';
+import { MS_PER_MINUTE } from '../core/consts.ts';
+import { SIGN_IN_DEFAULTS } from '../core/defaults.ts';
 
 // Who runs the instance, and so who may change how people sign in (the pairing
 // plugin asks `mayChangeSignIn`). Whoever sets an instance up is its first
@@ -53,7 +53,7 @@ export async function hasUsers(db: DB): Promise<boolean> {
 
 /**
  * How long a new instance may be set up from its login page. It opens when the server starts, so whoever
- * installs it can pair a provider before there is an account, and closes `AUTH_DEFAULTS.ssoSetupWindowMinutes`
+ * installs it can pair a provider before there is an account, and closes `SIGN_IN_DEFAULTS.ssoSetupWindowMinutes`
  * later: a stranger who finds an unclaimed instance later cannot point its sign-in at a provider of their own.
  */
 export interface SetupWindow {
@@ -65,10 +65,10 @@ export interface SetupWindow {
  * Opens the setup window.
  *
  * @param startedAt - When the server started. `index.ts` captures it once, at boot; tests pass their own.
- * @returns The window, `AUTH_DEFAULTS.ssoSetupWindowMinutes` long.
+ * @returns The window, `SIGN_IN_DEFAULTS.ssoSetupWindowMinutes` long.
  */
 export function openSetupWindow(startedAt: Date): SetupWindow {
-  return { endsAt: new Date(startedAt.getTime() + AUTH_DEFAULTS.ssoSetupWindowMinutes * MS_PER_MINUTE) };
+  return { endsAt: new Date(startedAt.getTime() + SIGN_IN_DEFAULTS.ssoSetupWindowMinutes * MS_PER_MINUTE) };
 }
 
 /**

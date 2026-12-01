@@ -1,8 +1,8 @@
+import { ErrorCode } from '@cubicecho/server-kit/graphql';
 import * as dbSchema from '@ethos/db/schema';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { maxAmount as appMaxAmount } from '../../../../app/src/lib/cadence.ts';
 import { HABIT_DEFAULTS } from '../../core/defaults.ts';
-import { ErrorCode } from '../../core/errors.ts';
 import {
   assertTargetsFitPeriods,
   describeAmountLimit,
