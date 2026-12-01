@@ -96,7 +96,7 @@ export const HabitOverviewFieldsFragment = graphql(`
 `);
 
 export const HabitsDocument = graphql(`
-  query Habits($today: String!) {
+  query Habits($today: Date!) {
     habits(
       where: { archivedAt: { isNull: true } }
       orderBy: { position: { direction: asc, priority: 1 }, createdAt: { direction: asc, priority: 2 } }
@@ -107,7 +107,7 @@ export const HabitsDocument = graphql(`
 `);
 
 export const HabitsOverviewDocument = graphql(`
-  query HabitsOverview($today: String!, $from: String!, $to: String!) {
+  query HabitsOverview($today: Date!, $from: Date!, $to: Date!) {
     habits(
       where: { archivedAt: { isNull: true } }
       orderBy: { position: { direction: asc, priority: 1 }, createdAt: { direction: asc, priority: 2 } }
@@ -119,7 +119,7 @@ export const HabitsOverviewDocument = graphql(`
 `);
 
 export const ArchivedHabitsDocument = graphql(`
-  query ArchivedHabits($today: String!) {
+  query ArchivedHabits($today: Date!) {
     habits(
       where: { archivedAt: { isNotNull: true } }
       orderBy: { archivedAt: { direction: desc, priority: 1 } }
@@ -130,7 +130,7 @@ export const ArchivedHabitsDocument = graphql(`
 `);
 
 export const HabitDocument = graphql(`
-  query Habit($id: UUID!, $today: String!) {
+  query Habit($id: UUID!, $today: Date!) {
     habit(where: { id: { eq: $id } }) {
       ...HabitFields
       ...HabitHistoryFields
@@ -151,7 +151,7 @@ export const MeDocument = graphql(`
 `);
 
 export const CreateHabitDocument = graphql(`
-  mutation CreateHabit($values: CreateHabitInput!, $today: String!) {
+  mutation CreateHabit($values: CreateHabitInput!, $today: Date!) {
     createHabit(values: $values) {
       ...HabitFields
     }
@@ -159,7 +159,7 @@ export const CreateHabitDocument = graphql(`
 `);
 
 export const UpdateHabitDocument = graphql(`
-  mutation UpdateHabit($id: UUID!, $set: UpdateHabitInput!, $today: String!) {
+  mutation UpdateHabit($id: UUID!, $set: UpdateHabitInput!, $today: Date!) {
     updateHabit(set: $set, where: { id: { eq: $id } }) {
       ...HabitFields
     }
@@ -183,12 +183,12 @@ export const DeleteHabitDocument = graphql(`
 export const MarkHabitDocument = graphql(`
   mutation MarkHabit(
     $habitId: ID!
-    $day: String!
+    $day: Date!
     $status: String
     $note: String
     $partial: Boolean
     $amount: Int
-    $today: String!
+    $today: Date!
   ) {
     markHabit(habitId: $habitId, day: $day, status: $status, note: $note, partial: $partial, amount: $amount) {
       ...HabitFields
@@ -197,7 +197,7 @@ export const MarkHabitDocument = graphql(`
 `);
 
 export const ClearHabitDocument = graphql(`
-  mutation ClearHabit($habitId: ID!, $day: String!, $today: String!) {
+  mutation ClearHabit($habitId: ID!, $day: Date!, $today: Date!) {
     clearHabit(habitId: $habitId, day: $day) {
       ...HabitFields
     }
@@ -207,12 +207,12 @@ export const ClearHabitDocument = graphql(`
 export const MarkHabitDayDocument = graphql(`
   mutation MarkHabitDay(
     $habitId: ID!
-    $day: String!
+    $day: Date!
     $status: String
     $note: String
     $partial: Boolean
     $amount: Int
-    $today: String!
+    $today: Date!
   ) {
     markHabit(habitId: $habitId, day: $day, status: $status, note: $note, partial: $partial, amount: $amount) {
       ...HabitFields
@@ -222,7 +222,7 @@ export const MarkHabitDayDocument = graphql(`
 `);
 
 export const ClearHabitDayDocument = graphql(`
-  mutation ClearHabitDay($habitId: ID!, $day: String!, $today: String!) {
+  mutation ClearHabitDay($habitId: ID!, $day: Date!, $today: Date!) {
     clearHabit(habitId: $habitId, day: $day) {
       ...HabitFields
       ...HabitHistoryFields
@@ -233,14 +233,14 @@ export const ClearHabitDayDocument = graphql(`
 export const MarkHabitOverviewDocument = graphql(`
   mutation MarkHabitOverview(
     $habitId: ID!
-    $day: String!
+    $day: Date!
     $status: String
     $note: String
     $partial: Boolean
     $amount: Int
-    $today: String!
-    $from: String!
-    $to: String!
+    $today: Date!
+    $from: Date!
+    $to: Date!
   ) {
     markHabit(habitId: $habitId, day: $day, status: $status, note: $note, partial: $partial, amount: $amount) {
       ...HabitFields
@@ -250,7 +250,7 @@ export const MarkHabitOverviewDocument = graphql(`
 `);
 
 export const ClearHabitOverviewDocument = graphql(`
-  mutation ClearHabitOverview($habitId: ID!, $day: String!, $today: String!, $from: String!, $to: String!) {
+  mutation ClearHabitOverview($habitId: ID!, $day: Date!, $today: Date!, $from: Date!, $to: Date!) {
     clearHabit(habitId: $habitId, day: $day) {
       ...HabitFields
       ...HabitOverviewFields

@@ -39,9 +39,9 @@ const HABITS_SDL = parse(`
 
   extend type Habit {
     "The last \`periods\` periods, oldest first — the order the grid is read in."
-    history(periods: Int = 12, today: String): [HabitPeriod!]!
+    history(periods: Int = 12, today: Date): [HabitPeriod!]!
     "The period today falls in."
-    current(today: String): HabitPeriod!
+    current(today: Date): HabitPeriod!
   }
 
   extend type Mutation {
@@ -56,14 +56,14 @@ const HABITS_SDL = parse(`
     """
     markHabit(
       habitId: ID!
-      day: String!
+      day: Date!
       status: String = "done"
       note: String
       partial: Boolean = false
       amount: Int
     ): Habit!
     "Removes a day's entry, leaving it untouched rather than missed."
-    clearHabit(habitId: ID!, day: String!): Habit!
+    clearHabit(habitId: ID!, day: Date!): Habit!
   }
 `);
 

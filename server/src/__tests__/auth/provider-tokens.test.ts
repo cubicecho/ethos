@@ -30,7 +30,7 @@ import {
 
 const HABITS = '{ habits { id name } }';
 const CREATE_HABIT = 'mutation ($values: CreateHabitInput!) { createHabit(values: $values) { id } }';
-const MARK = 'mutation ($id: ID!, $day: String!) { markHabit(habitId: $id, day: $day) { id } }';
+const MARK = 'mutation ($id: ID!, $day: Date!) { markHabit(habitId: $id, day: $day) { id } }';
 const SUB = 'heautou-user-1';
 const DEVICE_CLIENT = 'home-assistant';
 /** How long a minted token lasts unless a test says otherwise. */

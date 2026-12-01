@@ -19,10 +19,12 @@ import {
 // the skip cap, ownership, and the `Date` scalar the day comes back as.
 
 const CREATE = `mutation ($values: CreateHabitInput!) { createHabit(values: $values) { id name period targetCount } }`;
-const MARK = `mutation ($id: ID!, $day: String!, $status: String, $note: String) {
+const MARK = `mutation ($id: ID!, $day: Date!, $status: String, $note: String) {
   markHabit(habitId: $id, day: $day, status: $status, note: $note) { id }
 }`;
-const CLEAR = `mutation ($id: ID!, $day: String!) { clearHabit(habitId: $id, day: $day) { id } }`;
+const CLEAR = `mutation ($id: ID!, $day: Date!) { clearHabit(habitId: $id, day: $day) { id } }`;
+/** drizzle-graphql's own code for a value its `Date` scalar refuses. */
+const INVALID_DAY = 'DRIZZLE_INVALID_INPUT_VALUE';
 const ENTRIES = `query { habitEntries(orderBy: { day: { direction: asc, priority: 1 } }) { day status note } }`;
 
 // Derived from the real clock rather than pinned: `markHabit` refuses a day
@@ -72,7 +74,7 @@ describe('markHabit', () => {
 
   it('records a smaller version as a kept day, counted whole', async () => {
     const data = await mine.expectOk(
-      `mutation ($id: ID!, $day: String!, $today: String!) {
+      `mutation ($id: ID!, $day: Date!, $today: Date!) {
         markHabit(habitId: $id, day: $day, partial: true, note: "One page") {
           current(today: $today) { done met }
           entries { status partial note }
@@ -86,7 +88,7 @@ describe('markHabit', () => {
 
   it('forgets the smaller version when the day is marked again without it', async () => {
     await mine.expectOk(
-      `mutation ($id: ID!, $day: String!) { markHabit(habitId: $id, day: $day, partial: true) { id } }`,
+      `mutation ($id: ID!, $day: Date!) { markHabit(habitId: $id, day: $day, partial: true) { id } }`,
       {
         id: habitId,
         day: today,
@@ -99,7 +101,7 @@ describe('markHabit', () => {
 
   it('refuses a skip that claims to be a smaller version, and records nothing', async () => {
     const error = await mine.expectError(
-      `mutation ($id: ID!, $day: String!) { markHabit(habitId: $id, day: $day, status: "skipped", partial: true) { id } }`,
+      `mutation ($id: ID!, $day: Date!) { markHabit(habitId: $id, day: $day, status: "skipped", partial: true) { id } }`,
       { id: habitId, day: today },
     );
     expect(error.code).toBe(ErrorCode.BadUserInput);
@@ -129,7 +131,7 @@ describe('markHabit', () => {
     // The habit is returned from the same request that wrote the entry, and its
     // tally is read through a loader that answered once already.
     const data = await mine.expectOk(
-      `mutation ($id: ID!, $day: String!, $today: String!) {
+      `mutation ($id: ID!, $day: Date!, $today: Date!) {
         markHabit(habitId: $id, day: $day) { current(today: $today) { done met } }
       }`,
       { id: habitId, day: today, today },
@@ -139,8 +141,7 @@ describe('markHabit', () => {
 
   it('refuses a day that is not one', async () => {
     const error = await mine.expectError(MARK, { id: habitId, day: 'yesterday' });
-    expect(error.code).toBe(ErrorCode.BadUserInput);
-    expect(error.message).toContain('Expected YYYY-MM-DD');
+    expect(error.code).toBe(INVALID_DAY);
   });
 
   it('refuses a status that is neither done nor skipped', async () => {
@@ -184,7 +185,7 @@ describe('markHabit', () => {
 });
 
 describe('an amount on a day', () => {
-  const MARK_AMOUNT = `mutation ($id: ID!, $day: String!, $status: String, $amount: Int, $partial: Boolean, $note: String) {
+  const MARK_AMOUNT = `mutation ($id: ID!, $day: Date!, $status: String, $amount: Int, $partial: Boolean, $note: String) {
     markHabit(habitId: $id, day: $day, status: $status, amount: $amount, partial: $partial, note: $note) { id }
   }`;
   const DAY = `{ habitEntries(orderBy: { day: { direction: asc, priority: 1 } }) { status amount dailyAmount partial note } }`;
@@ -198,7 +199,7 @@ describe('an amount on a day', () => {
 
   it('records a day short of its amount as a smaller version, still counted whole', async () => {
     const data = await mine.expectOk(
-      `mutation ($id: ID!, $day: String!, $today: String!) {
+      `mutation ($id: ID!, $day: Date!, $today: Date!) {
         markHabit(habitId: $id, day: $day, amount: 5) { current(today: $today) { done met } }
       }`,
       { id: water, day: today, today },
@@ -350,7 +351,7 @@ describe('clearHabit', () => {
   });
 
   it('refuses a day that is not one', async () => {
-    expect((await mine.expectError(CLEAR, { id: habitId, day: '2026-02-31' })).code).toBe(ErrorCode.BadUserInput);
+    expect((await mine.expectError(CLEAR, { id: habitId, day: '2026-02-31' })).code).toBe(INVALID_DAY);
   });
 
   it('refuses another user’s habit as NOT_FOUND', async () => {
@@ -361,7 +362,7 @@ describe('clearHabit', () => {
 
   it('answers with the tally the clear just left', async () => {
     const data = await mine.expectOk(
-      `mutation ($id: ID!, $day: String!, $today: String!) {
+      `mutation ($id: ID!, $day: Date!, $today: Date!) {
         clearHabit(habitId: $id, day: $day) { current(today: $today) { done met } }
       }`,
       { id: habitId, day: today, today },
@@ -372,7 +373,7 @@ describe('clearHabit', () => {
 });
 
 describe('the fields the grid reads', () => {
-  const HISTORY = `query ($id: UUID!, $today: String!, $periods: Int!) {
+  const HISTORY = `query ($id: UUID!, $today: Date!, $periods: Int!) {
     habit(where: { id: { eq: $id } }) { history(periods: $periods, today: $today) { start end } }
   }`;
 
@@ -398,7 +399,7 @@ describe('the fields the grid reads', () => {
 
   it('refuses a `today` that is not a day', async () => {
     const error = await mine.expectError(HISTORY, { id: habitId, today: 'now', periods: 3 });
-    expect(error.code).toBe(ErrorCode.BadUserInput);
+    expect(error.code).toBe(INVALID_DAY);
   });
 
   it('falls back to the server’s own day when the client does not send one', async () => {
@@ -413,7 +414,7 @@ describe('the fields the grid reads', () => {
 
   it('counts the current period over the caller’s own entries only', async () => {
     const data = await mine.expectOk(
-      `query ($id: UUID!, $today: String!) {
+      `query ($id: UUID!, $today: Date!) {
         habit(where: { id: { eq: $id } }) {
           current(today: $today) { start end done skipped target effectiveTarget met }
         }
@@ -440,7 +441,7 @@ describe('the fields the grid reads', () => {
 
   it('hands a mark back inside the span of days the caller asked for, and not outside it', async () => {
     // What the overview sends: one week or month of a habit, its end exclusive.
-    const MARK_IN_SPAN = `mutation ($id: ID!, $day: String!, $from: String!, $to: String!) {
+    const MARK_IN_SPAN = `mutation ($id: ID!, $day: Date!, $from: Date!, $to: Date!) {
       markHabit(habitId: $id, day: $day) {
         rangeEntries: entries(where: { day: { gte: $from, lt: $to } }, limit: 31) { day }
       }
