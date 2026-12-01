@@ -53,7 +53,7 @@ services:
       - "${PORT:-3000}:3000"
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ethos
@@ -62,7 +62,7 @@ services:
     # No `ports`: the database is for the app beside it on the compose network,
     # and nothing else needs to reach it.
     volumes:
-      - ethos_pgdata:/var/lib/postgresql/data
+      - ethos_pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ethos -d ethos"]
       interval: 5s
@@ -101,6 +101,39 @@ Keep that `.env`. Changing `BETTER_AUTH_SECRET` signs everyone out, and `POSTGRE
 
 Read [**Before you expose it**](#before-you-expose-it) before putting this on a
 domain.
+
+### Upgrading from Postgres 17
+
+Postgres 18 can't read a 17 volume, and refuses to start on one. Upgrade it once
+with [pgautoupgrade](https://github.com/pgautoupgrade/docker-pgautoupgrade),
+which runs `pg_upgrade`:
+
+```bash
+docker compose down
+
+# A copy to go back to.
+docker run --rm -v ethos_ethos_pgdata:/from:ro -v ethos_pgdata_17:/to alpine cp -a /from/. /to/
+
+docker run --rm -e PGAUTO_ONESHOT=yes -e POSTGRES_USER=ethos \
+  -v ethos_ethos_pgdata:/var/lib/postgresql pgautoupgrade/pgautoupgrade:18-alpine
+```
+
+Once it ends with `Upgrade to PostgreSQL 18… complete`, change two lines of your
+`docker-compose.yml` (the image to `postgres:18-alpine`, the volume's path to
+`/var/lib/postgresql`) and run `docker compose up -d`. When all is well, remove
+the copy with `docker volume rm ethos_pgdata_17`.
+
+If it fails, don't start Postgres 18: a half-done upgrade looks like an empty
+database. Put the copy back, which also returns you to 17:
+
+```bash
+docker volume rm ethos_ethos_pgdata && docker volume create ethos_ethos_pgdata
+docker run --rm -v ethos_pgdata_17:/from:ro -v ethos_ethos_pgdata:/to alpine cp -a /from/. /to/
+```
+
+`docker volume ls` shows your volume's name, if you changed the project's. The
+dev database is `ethos-dev_ethos_dev_pgdata`; the same steps work, or remove it
+to start empty.
 
 ## Configuration
 
