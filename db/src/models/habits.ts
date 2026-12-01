@@ -1,5 +1,6 @@
+import { id, moment, timestamps } from '@cubicecho/server-kit/columns';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
 import { users } from './users.ts';
 
@@ -16,7 +17,7 @@ export type Period = (typeof Period)[keyof typeof Period];
 export const habits = pgTable(
   'habits',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: id(),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -39,12 +40,8 @@ export const habits = pgTable(
     position: integer('position').notNull().default(0),
     // An archived habit keeps its history and leaves the grid. Never deleted on
     // the user's behalf: the record of having kept it is most of the point.
-    archivedAt: timestamp('archived_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    archivedAt: moment('archived_at'),
+    ...timestamps(),
   },
   (table) => [
     index('idx_habits_user_id').on(table.userId),

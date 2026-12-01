@@ -2,10 +2,9 @@ import './core/preflight.ts';
 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DatabaseBootError, prepareDatabase } from '@cubicecho/server-kit/db';
 import { stopOnSignals } from '@cubicecho/server-kit/http';
 import { closeDatabase, db } from '@ethos/db';
-import { CannotCreateDatabaseError, prepareDatabase } from '@ethos/db/create';
-import { errorCode, RETRYABLE_CODES } from '@ethos/db/wait';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { hasUsers } from './auth/admin.ts';
 import { createAuth } from './auth/better-auth.ts';
@@ -13,6 +12,7 @@ import {
   allowedOrigins,
   databaseUrl,
   dbConnectTimeoutMs,
+  isProduction,
   mcpEnabled,
   oidcApiAudience,
   oidcConfig,
@@ -27,8 +27,6 @@ import { movePairing, PairingMove } from './sso/migrate.ts';
 
 export type { Context } from './core/context.ts';
 
-/** Where Postgres listens when a connection string names no port. */
-const DEFAULT_POSTGRES_PORT = 5432;
 /** Every interface. The container's port mapping decides who can reach it. */
 const LISTEN_HOST = '0.0.0.0';
 
@@ -36,27 +34,17 @@ const LISTEN_HOST = '0.0.0.0';
 const startedAt = new Date();
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// Wait out a Postgres that is still starting rather than exit on the first refused
-// connection, and create the database when the server is up without it.
+// Before migrating: waits out a Postgres that is still starting, creates the database when
+// the server is up without it, and refuses a server that is too old with nothing changed.
 try {
-  await prepareDatabase(db, databaseUrl(), { connectTimeoutMs: dbConnectTimeoutMs() });
+  await prepareDatabase(db, {
+    url: databaseUrl(),
+    isProduction: isProduction(),
+    connectTimeoutMs: dbConnectTimeoutMs(),
+  });
 } catch (error) {
-  if (error instanceof CannotCreateDatabaseError) {
-    console.error(`[boot] ${error.message}`);
-    process.exit(1);
-  }
-  // A misconfigured DATABASE_URL would otherwise surface as a driver stack
-  // trace. Name the actual problem instead.
-  const code = errorCode(error);
-  if (code !== undefined && RETRYABLE_CODES.includes(code)) {
-    const target = new URL(databaseUrl());
-    console.error(
-      `[boot] Cannot reach Postgres at ${target.hostname}:${target.port || DEFAULT_POSTGRES_PORT} (${code}).`,
-    );
-    console.error('  Check DATABASE_URL in .env, and that the database is up and reachable from here.');
-    console.error('  If your Docker daemon is remote (`docker context ls`), a container published on');
-    console.error("  127.0.0.1 is bound to the daemon host's loopback. Set POSTGRES_BIND=0.0.0.0 and");
-    console.error('  re-run `npm run db:up`.');
+  if (error instanceof DatabaseBootError) {
+    console.error(`[db] ${error.message}`);
     process.exit(1);
   }
   throw error;

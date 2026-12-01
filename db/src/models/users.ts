@@ -1,9 +1,10 @@
-import { boolean, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { id, timestamps } from '@cubicecho/server-kit/columns';
+import { boolean, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 
 export const users = pgTable(
   'users',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: id(),
     email: text('email').notNull(),
     name: text('name'),
     /** false until a sign-in link has proved the address. better-auth reads and writes it. */
@@ -12,11 +13,7 @@ export const users = pgTable(
     image: text('image'),
     /** Whether this account manages the instance: pairs sign-in with an OIDC provider. The first account is. */
     isAdmin: boolean('is_admin').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    ...timestamps(),
   },
   (table) => [uniqueIndex('uq_users_email').on(table.email)],
 );

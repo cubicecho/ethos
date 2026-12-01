@@ -1,0 +1,320 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5f085aba-cfcb-434f-aff5-c15b9e3f5f94",
+  "prevIds": [
+    "0e24a542-9f27-426c-8ea6-22879219244f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sso_device_clients",
+        "id"
+      ],
+      "writes": [
+        "s|col|public.sso_device_clients.id",
+        "n|col|public.sso_device_clients.id",
+        "e|col|public.sso_device_clients.id"
+      ],
+      "reads": [
+        "n|tbl|public.sso_device_clients",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sso_device_clients"
+      ],
+      "writes": [
+        "s|pk|public.sso_device_clients"
+      ],
+      "reads": [
+        "n|tbl|public.sso_device_clients",
+        "n|sch|public",
+        "n|col|public.sso_device_clients.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.sso_device_clients.provider_id"
+      ],
+      "sqlHash": "20138237c792d15c"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "habit_entries",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.habit_entries.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.habit_entries",
+        "n|sch|public",
+        "n|col|public.habit_entries.id"
+      ],
+      "sqlHash": "5fc3519b7572bccb"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "habits",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.habits.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.habits",
+        "n|sch|public",
+        "n|col|public.habits.id"
+      ],
+      "sqlHash": "90a857e6e23aa5f6"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.users.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.id"
+      ],
+      "sqlHash": "fc7619aa66227ccc"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "accounts",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.accounts.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.accounts",
+        "n|sch|public",
+        "n|col|public.accounts.id"
+      ],
+      "sqlHash": "ae1bd582ff14d6ea"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sessions",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.sessions.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.sessions",
+        "n|sch|public",
+        "n|col|public.sessions.id"
+      ],
+      "sqlHash": "b42fa8dd15620509"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "verifications",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.verifications.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.verifications",
+        "n|sch|public",
+        "n|col|public.verifications.id"
+      ],
+      "sqlHash": "9ed91abb05889b13"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "apikeys",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.apikeys.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.apikeys",
+        "n|sch|public",
+        "n|col|public.apikeys.id"
+      ],
+      "sqlHash": "ea2cd839713d98b3"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sso_providers",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.sso_providers.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.sso_providers",
+        "n|sch|public",
+        "n|col|public.sso_providers.id"
+      ],
+      "sqlHash": "93a23a1d44de7662"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "sso_device_clients",
+        "uq_sso_device_clients_provider_id"
+      ],
+      "writes": [
+        "s|idx|public.uq_sso_device_clients_provider_id",
+        "n|idx|public.uq_sso_device_clients_provider_id",
+        "e|idx|public.uq_sso_device_clients_provider_id",
+        "n|rel|public.uq_sso_device_clients_provider_id"
+      ],
+      "reads": [
+        "n|tbl|public.sso_device_clients",
+        "n|sch|public",
+        "n|col|public.sso_device_clients.provider_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sso_device_clients",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sso_device_clients",
+        "name": "uq_sso_device_clients_provider_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "provider_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"habit_entries\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"habits\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"users\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"accounts\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"sessions\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"verifications\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"apikeys\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"sso_providers\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"sso_device_clients\",\"sso_device_clients_pkey\"]",
+      "set": {
+        "columns": [
+          "id"
+        ]
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
-import { DATABASE_DEFAULTS } from './defaults.ts';
+import { connectionOptions } from '@cubicecho/server-kit/db';
+import { POOL_DEFAULTS } from './defaults.ts';
 import { relations } from './relations.ts';
 import * as schema from './schema.ts';
-import { requiresSsl } from './ssl.ts';
 
 // Ethos is Postgres-only. There is no embedded fallback: a missing DATABASE_URL
 // is a misconfiguration, and silently writing to a local file instead would hide
@@ -17,13 +17,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 // defineRelations, and that config is also what drizzle-graphql reads.
 const { drizzle } = await import('drizzle-orm/postgres-js');
 // biome-ignore lint/suspicious/noExplicitAny: drizzle-orm 1.0 rc overload resolution
-const connection: any = {
-  url: DATABASE_URL,
-  ...(isProduction && requiresSsl(DATABASE_URL) ? { ssl: 'require' } : {}),
-  // Every boot's `CREATE SCHEMA IF NOT EXISTS` draws a NOTICE, and printing it
-  // makes a healthy restart look like a failure. Real errors still throw.
-  onnotice: () => {},
-};
+const connection: any = { url: DATABASE_URL, ...connectionOptions(DATABASE_URL, isProduction) };
 
 // biome-ignore lint/suspicious/noExplicitAny: db type varies by driver at runtime; callers cast as needed
 export type DB = any;
@@ -31,7 +25,7 @@ export const db: DB = drizzle({ connection, relations });
 
 /** Closes the pool, giving running queries `closeTimeoutSeconds` to finish. */
 export function closeDatabase(): Promise<void> {
-  return db.$client.end({ timeout: DATABASE_DEFAULTS.closeTimeoutSeconds });
+  return db.$client.end({ timeout: POOL_DEFAULTS.closeTimeoutSeconds });
 }
 
 export * from './schema.ts';

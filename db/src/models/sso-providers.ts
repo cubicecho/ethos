@@ -1,3 +1,4 @@
+import { id } from '@cubicecho/server-kit/columns';
 import { boolean, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { users } from './users.ts';
 
@@ -12,7 +13,7 @@ import { users } from './users.ts';
 export const ssoProviders = pgTable(
   'sso_providers',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: id(),
     issuer: text('issuer').notNull(),
     // JSON in the shape @better-auth/sso reads, client secret included.
     oidcConfig: text('oidc_config'),

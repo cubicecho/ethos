@@ -1,5 +1,6 @@
+import { id, timestamps } from '@cubicecho/server-kit/columns';
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 
 import { habits } from './habits.ts';
 import { users } from './users.ts';
@@ -21,7 +22,7 @@ export type EntryStatus = typeof ENTRY_DONE | typeof ENTRY_SKIPPED;
 export const habitEntries = pgTable(
   'habit_entries',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: id(),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -39,11 +40,7 @@ export const habitEntries = pgTable(
     // habit asks for more. Both are a neutral 1 on a skip, where they mean nothing.
     amount: integer('amount').notNull().default(1),
     dailyAmount: integer('daily_amount').notNull().default(1),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    ...timestamps(),
   },
   (table) => [
     // The day is the key, so a double-click, two tabs and a retried request are

@@ -11,7 +11,7 @@ import { placeHabit } from '@/lib/cache';
 import { asPeriod, describeAmountLimit, describeCadence, isPeriod, maxAmount, maxTargetFor } from '@/lib/cadence';
 import { describeError } from '@/lib/errors';
 import { CreateHabitDocument, UpdateHabitDocument } from '@/lib/graphql';
-import { newId } from '@/lib/ids';
+import { newId } from '@/lib/new-id';
 import { PALETTE } from '@/lib/palette';
 import { Period, periodOf } from '@/lib/periods';
 import type { HabitSummary } from './types';
