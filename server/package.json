@@ -16,10 +16,10 @@
     "@better-auth/sso": "^1.7.29",
     "@cubicecho/better-auth-oidc-pairing": "^1.1.0",
     "@cubicecho/graphql-better-auth": "^1.1.0",
-    "@cubicecho/graphql-mcp": "^3.1.0",
-    "@cubicecho/server-kit": "^0.7.0",
+    "@cubicecho/graphql-mcp": "^4.0.0",
+    "@cubicecho/mcp-host": "^1.0.0",
+    "@cubicecho/server-kit": "^0.20.0",
     "@ethos/db": "*",
-    "@modelcontextprotocol/sdk": "^1.32.1",
     "@vantreeseba/drizzle-graphql": "^19.3.0",
     "better-auth": "^1.7.29",
     "cors": "^2.8.6",
@@ -37,6 +37,7 @@
   },
   "devDependencies": {
     "@apollo/client": "^3.14.1",
+    "@modelcontextprotocol/client": "^2.4.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/nodemailer": "^8.0.2"

@@ -111,4 +111,9 @@ const server = app.listen(port(), LISTEN_HOST, () => {
   }
 });
 
-stopOnSignals(server, { after: closeDatabase });
+stopOnSignals(server, {
+  after: async () => {
+    await app.close();
+    await closeDatabase();
+  },
+});

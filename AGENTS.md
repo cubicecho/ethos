@@ -322,7 +322,10 @@ projects the same schema instance as MCP tools, and `createContextFactory` in
 caller is read and no second auth path to keep in step. It is read-only
 (`includeMutations: false`) and off unless `MCP_ENABLED` is set; switched off,
 the route answers its own 404 so the web client's fallback does not hand an MCP
-client a page. A client signs in with an API key as `x-api-key`, or with a
+client a page. The door is `@cubicecho/mcp-host`'s, under graphql-mcp: it serves
+2026-07-28 clients and, without sessions, 2025-era ones on the same URL, and its
+tests run on both eras (`BOTH_ERAS`). SDK types come from mcp-host, never from
+`@modelcontextprotocol/sdk`. A client signs in with an API key as `x-api-key`, or with a
 session token or an access token from the OIDC provider as `Authorization:
 Bearer`; `apiKeys` is left out too, since keys are a person's to manage in
 Settings.
