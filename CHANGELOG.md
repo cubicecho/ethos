@@ -1,3 +1,9 @@
+# [9.1.0](https://github.com/cubicecho/ethos/compare/v9.0.0...v9.1.0) (2026-12-05)
+
+### Features
+
+* serve /mcp on MCP SDK v2 through @cubicecho/mcp-host ([6b71472](https://github.com/cubicecho/ethos/commit/6b714723db2a7971f9ddffc908e0a74d2561d121))
+
 # [9.0.0](https://github.com/cubicecho/ethos/compare/v8.0.0...v9.0.0) (2026-12-01)
 
 * feat!: UUIDv7 ids, and the database boot from server-kit ([508225b](https://github.com/cubicecho/ethos/commit/508225bc47569ce90c93ecd2f978d94410859495))
