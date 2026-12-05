@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { BOTH_ERAS } from '@cubicecho/mcp-host/testing';
 import { ErrorCode } from '@cubicecho/server-kit/graphql';
 import * as dbSchema from '@ethos/db/schema';
 import { eq } from 'drizzle-orm';
@@ -207,6 +208,9 @@ async function post(headers: Record<string, string>, query: string, variables?: 
 /** Headers for a bearer. */
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
+/** The /mcp door over the real socket, so the caller is read off the Node request. */
+const overSocket = { fetch: (request: Request) => fetch(request) };
+
 /** The first error's code. */
 const codeOf = (body: AnyBody) => body.errors?.[0]?.extensions?.code;
 
@@ -334,17 +338,11 @@ describe('a provider access token as a bearer', () => {
     expect(response.headers.get('www-authenticate')).toBeNull();
   });
 
-  it('works on /mcp too, through the same caller', async () => {
-    const response = await fetch(`${base}/mcp`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        ...bearer(await provider.mint()),
-      },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'habits', arguments: {} } }),
-    });
-    const text = JSON.stringify((await response.json()).result);
+  it.each(BOTH_ERAS)('works on /mcp too, through the same caller (%s era)', async (_era, connect) => {
+    const client = await connect(overSocket, { url: `${base}/mcp`, headers: bearer(await provider.mint()) });
+    const result = await client.callTool({ name: 'habits', arguments: {} });
+    await client.close();
+    const text = JSON.stringify(result);
     expect(text).toContain('Read');
     expect(text).not.toContain('Run');
   });

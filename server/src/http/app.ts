@@ -33,6 +33,12 @@ export interface AppDeps {
   staticDir?: string;
 }
 
+/** The Express app, and what its routes hold open until shutdown. */
+export type App = Express & {
+  /** Ends the MCP door's in-flight exchanges. Call it once the server has drained, before closing the database. */
+  close(): Promise<void>;
+};
+
 /**
  * Builds the Express app: /graphql, /mcp, /healthz, the OIDC redirects, the protected-resource
  * metadata and the web client.
@@ -41,7 +47,7 @@ export interface AppDeps {
  * app production runs.
  *
  * @param deps - The database, and what the environment would otherwise decide.
- * @returns The app.
+ * @returns The app, with a `close` for shutdown.
  */
 export async function createApp({
   db,
@@ -51,7 +57,7 @@ export async function createApp({
   trustProxy = SERVER_DEFAULTS.trustProxy,
   mcp = SERVER_DEFAULTS.mcp,
   staticDir,
-}: AppDeps): Promise<Express> {
+}: AppDeps): Promise<App> {
   const app = express();
 
   // Decides what `request.ip` is, and the sign-in throttle is keyed by it.
@@ -65,11 +71,13 @@ export async function createApp({
   app.use(graphql.graphqlEndpoint, express.json({ limit: HTTP_DEFAULTS.bodyLimit }));
   // `all`, not `use`: a mounted `use` strips the path, and Yoga matches graphqlEndpoint itself.
   app.all(graphql.graphqlEndpoint, (request, response) => graphql(request, response));
+  let close = async (): Promise<void> => {};
   if (mcp) {
     const serveMcp = createMcpHandler(schema, contextFor);
     app.all('/mcp', express.json({ limit: HTTP_DEFAULTS.bodyLimit }), (request, response) =>
       serveMcp(request, response),
     );
+    close = () => serveMcp.close();
   } else {
     // Answered here, or the web client's fallback would hand an MCP client a page.
     app.all('/mcp', (_request, response) => {
@@ -89,5 +97,5 @@ export async function createApp({
     const serveStatic = createStaticHandler(staticDir);
     app.use((request, response) => serveStatic(request, response));
   }
-  return app;
+  return Object.assign(app, { close });
 }

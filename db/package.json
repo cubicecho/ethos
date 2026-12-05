@@ -17,9 +17,9 @@
     "clean": "rm -rf node_modules"
   },
   "dependencies": {
-    "@cubicecho/server-kit": "^0.7.0",
+    "@cubicecho/server-kit": "^0.20.0",
     "drizzle-orm": "1.0.0-rc.5",
-    "postgres": "^3.4.9"
+    "postgres": "^4.2.0"
   },
   "devDependencies": {
     "drizzle-kit": "1.0.0-rc.5"

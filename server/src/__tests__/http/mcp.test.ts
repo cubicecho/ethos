@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { BOTH_ERAS, type connectLatest } from '@cubicecho/mcp-host/testing';
 import { ErrorCode } from '@cubicecho/server-kit/graphql';
 import { HttpStatus } from '@cubicecho/server-kit/http';
 import { checkMcpBudget } from '@cubicecho/server-kit/testing';
@@ -18,10 +19,14 @@ import {
   type TestDb,
 } from '../helpers.ts';
 
-// /mcp over a real socket, as an MCP client would call it. What is asserted is
+// /mcp over a real socket, as an MCP client of each era would call it. What is asserted is
 // that an agent meets the same caller and the same row scope a browser does.
 
-const PROTOCOL_VERSION = '2025-03-26';
+/** Connects a client of one era. */
+type Connect = typeof connectLatest;
+
+/** A connected test client. */
+type Client = Awaited<ReturnType<Connect>>;
 
 let db: TestDb;
 let on: Server;
@@ -29,7 +34,12 @@ let off: Server;
 let aliceToken: string;
 let aliceKey: string;
 
-/** Where `server` serves /mcp, once it is listening. */
+/**
+ * Waits for a server to listen.
+ *
+ * @param server - The server.
+ * @returns Where it serves /mcp.
+ */
 async function listening(server: Server): Promise<string> {
   if (server.listening === false) {
     await new Promise<void>((resolve) => server.once('listening', resolve));
@@ -61,39 +71,68 @@ afterAll(async () => {
   await closeTestDb(db);
 });
 
-/** A JSON-RPC response body, shaped by the caller. */
-// biome-ignore lint/suspicious/noExplicitAny: each test reads the fields its own call asked for
-type AnyBody = any;
+/** The door over the real socket, so the caller is read off the Node request as in production. */
+const overSocket = { fetch: (request: Request) => fetch(request) };
 
-const rpc = (url: string, method: string, params: unknown, credential: Record<string, string> = {}) =>
-  fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...credential },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  });
+/**
+ * Runs `use` with a client of one era, and closes it after.
+ *
+ * @param connect - The era's connect.
+ * @param use - What to do with the client.
+ * @param [credential] - Headers that sign the client in.
+ * @returns What `use` returns.
+ */
+async function withClient<T>(
+  connect: Connect,
+  use: (client: Client) => Promise<T>,
+  credential: Record<string, string> = {},
+): Promise<T> {
+  const client = await connect(overSocket, { url: onUrl, headers: credential });
+  try {
+    return await use(client);
+  } finally {
+    await client.close();
+  }
+}
 
-const call = async (method: string, params: unknown, credential?: Record<string, string>): Promise<AnyBody> =>
-  (await rpc(onUrl, method, params, credential)).json();
-
-const toolNames = async (): Promise<string[]> =>
-  (await call('tools/list', {})).result.tools.map((tool: { name: string }) => tool.name);
+/**
+ * Calls the `habits` tool, and reads whatever came back, a refusal included.
+ *
+ * @param connect - The era's connect.
+ * @param [credential] - Headers that sign the client in.
+ * @returns The result as JSON, or the error's message when the call failed.
+ */
+async function callHabits(connect: Connect, credential?: Record<string, string>): Promise<string> {
+  try {
+    return JSON.stringify(
+      await withClient(connect, (client) => client.callTool({ name: 'habits', arguments: {} }), credential),
+    );
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
 
 describe('/mcp', () => {
-  checkMcpBudget(async () => (await call('tools/list', {})).result.tools);
-
   it('is a 404 of its own, not the web client, when switched off', async () => {
-    const response = await rpc(offUrl, 'tools/list', {});
+    const response = await fetch(offUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    });
     expect(response.status).toBe(HttpStatus.NotFound);
     expect(response.headers.get('content-type')).toContain('application/json');
   });
+});
+
+describe.each(BOTH_ERAS)('/mcp, %s era', (_era, connect) => {
+  const toolNames = (): Promise<string[]> =>
+    withClient(connect, async (client) => (await client.listTools()).tools.map((tool) => tool.name));
+
+  checkMcpBudget(() => withClient(connect, async (client) => (await client.listTools()).tools));
 
   it('says who it is', async () => {
-    const body = await call('initialize', {
-      protocolVersion: PROTOCOL_VERSION,
-      capabilities: {},
-      clientInfo: { name: 'test', version: '0' },
-    });
-    expect(body.result.serverInfo.name).toBe(MCP_NAME);
+    const name = await withClient(connect, async (client) => client.getServerVersion()?.name);
+    expect(name).toBe(MCP_NAME);
   });
 
   it('offers the queries and no mutation', async () => {
@@ -108,25 +147,28 @@ describe('/mcp', () => {
   });
 
   it("returns the caller's habits and nobody else's", async () => {
-    const body = await call('tools/call', { name: 'habits', arguments: {} }, { authorization: `Bearer ${aliceToken}` });
-    const text = JSON.stringify(body.result);
-    expect(body.result.isError ?? false).toBe(false);
+    const result = await withClient(connect, (client) => client.callTool({ name: 'habits', arguments: {} }), {
+      authorization: `Bearer ${aliceToken}`,
+    });
+    const text = JSON.stringify(result);
+    expect(result.isError ?? false).toBe(false);
     expect(text).toContain('effectiveTarget');
     expect(text).toContain('Read');
     expect(text).not.toContain('Run');
   });
 
   it("takes an API key, and returns its owner's habits and nobody else's", async () => {
-    const body = await call('tools/call', { name: 'habits', arguments: {} }, { [API_KEY_HEADER]: aliceKey });
-    const text = JSON.stringify(body.result);
-    expect(body.result.isError ?? false).toBe(false);
+    const result = await withClient(connect, (client) => client.callTool({ name: 'habits', arguments: {} }), {
+      [API_KEY_HEADER]: aliceKey,
+    });
+    const text = JSON.stringify(result);
+    expect(result.isError ?? false).toBe(false);
     expect(text).toContain('Read');
     expect(text).not.toContain('Run');
   });
 
   it('refuses a key that is not one', async () => {
-    const body = await call('tools/call', { name: 'habits', arguments: {} }, { [API_KEY_HEADER]: 'ethos_nope' });
-    expect(JSON.stringify(body)).toContain(ErrorCode.Unauthenticated);
+    expect(await callHabits(connect, { [API_KEY_HEADER]: 'ethos_nope' })).toContain(ErrorCode.Unauthenticated);
   });
 
   it('offers no tool for managing keys', async () => {
@@ -134,8 +176,7 @@ describe('/mcp', () => {
   });
 
   it('refuses a call with no session', async () => {
-    const body = await call('tools/call', { name: 'habits', arguments: {} });
-    const text = JSON.stringify(body);
+    const text = await callHabits(connect);
     expect(text).toContain(ErrorCode.Unauthenticated);
     expect(text).not.toContain('Read');
   });
